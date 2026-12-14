@@ -65,3 +65,46 @@ below the current task, start a timer. Talk through the design first, then write
 `git checkout solutions/order-api` then `./mvnw test`.
 
 Reset to the skeleton: `git checkout main -- java/order-api`.
+
+## Fix Pass (branch `fix/order-api`, Dec 14, 2026)
+
+All five tasks implemented independently of the solutions branch, with own tests
+written alongside (`OrderApiTest` enabled and extended, plus `OrderServiceTest` and
+`RateLimiterTest`). Final counts: own suite `./mvnw test` — **16 tests, 0 failures**;
+official checks `./mvnw test -Dcheck=all` — **61 tests, 0 failures** (also run per
+task: 1 → 9/9, 2 → 14/14, 3 → 14/14, 4 → 12/12, 5 → 12/12).
+
+- **Task 1 — Create and read:** `OrderService` backed by a `ConcurrentHashMap`;
+  `POST /orders` answers 201 with a `Location` header; the total is computed
+  server-side with `Math.multiplyExact`/`addExact`, so an overflowing total throws
+  instead of wrapping; `createdAt` comes from the injected `Clock`; stored items are
+  immutable defensive copies. Unknown ids are 404.
+- **Task 2 — List, update, cancel:** per-customer paging (newest first, same-instant
+  tie broken by ascending id, long offset maths so a huge page is empty, not an
+  overflow); `PUT` replaces items and recomputes, keeping identity and `createdAt`.
+  Cancel is `POST /orders/{id}/cancel` (a cancelled order still exists, so it is an
+  action, not a DELETE); cancelling again returns 200 with the same order. Update
+  and cancel both go through `computeIfPresent`, so a racing update either lands
+  before the cancel or gets 409 — it never changes a cancelled order.
+- **Task 3 — Validation and error bodies:** Bean Validation on both request bodies
+  (not-blank ids/names, non-empty items with `@NotNull` elements, quantity 1–50,
+  priceCents positive and ≤ 1,000,000, missing numbers are errors) and on the list
+  parameters. One `@RestControllerAdvice` extending `ResponseEntityExceptionHandler`
+  returns every error as an RFC 9457 `ProblemDetail`; 400s carry an `errors` object
+  keyed by field path (`items[0].quantity`) or parameter name (`size`,
+  `idempotencyKey`), and 404s carry the request path as `instance`. A Jackson
+  coercion rule (`Float → Integer` = Fail) makes fractional quantities/prices a 400
+  instead of a silent truncation.
+- **Task 4 — Idempotent retries:** `Idempotency-Key` scoped to the customer, stored
+  via `computeIfAbsent` so simultaneous retries create exactly one order and exactly
+  one caller sees `replayed=false`. A replay answers 201 with the original order and
+  the same `Location`, re-read from the store, so a replay after a cancel returns the
+  cancelled order. Same key with a different body is 422; an empty or 256+ character
+  key is a 400 naming `idempotencyKey`.
+- **Task 5 — Rate limiting:** per-customer token bucket on `POST /orders` only,
+  configured by `orders.rate-limit.capacity` / `refill-per-second` and driven by the
+  injected `Clock`. Token maths is `BigDecimal`, so `Decision.retryAfter` is exact;
+  buckets are synchronized (exactly `capacity` successes under contention) and the
+  refill watermark never moves backwards, so a backwards clock mints no tokens.
+  Over the limit: 429 `ProblemDetail` with `Retry-After` in whole seconds rounded
+  up; rejected requests create no order and reads are not limited.
