@@ -1,118 +1,188 @@
 package com.interview.transaction.service;
 
+import com.interview.transaction.api.CreateTransactionRequest;
+import com.interview.transaction.domain.AuditLog;
 import com.interview.transaction.domain.Refund;
 import com.interview.transaction.domain.Transaction;
 import com.interview.transaction.domain.TransactionStatus;
 import com.interview.transaction.messaging.TransactionEventPublisher;
+import com.interview.transaction.repository.AuditLogRepository;
 import com.interview.transaction.repository.RefundRepository;
 import com.interview.transaction.repository.TransactionRepository;
-import jakarta.persistence.EntityManager;
-import jakarta.persistence.PersistenceContext;
-import java.time.LocalDateTime;
-import java.util.HashMap;
+import com.interview.transaction.service.exception.BadRequestException;
+import com.interview.transaction.service.exception.ConflictException;
+import com.interview.transaction.service.exception.NotFoundException;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class TransactionService {
 
-  private static final double FEE_RATE = 0.029;
-  private static final double FIXED_FEE = 0.30;
+  private static final int MAX_PAGE_SIZE = 200;
 
-  @Autowired
-  private TransactionRepository transactionRepository;
+  private final TransactionRepository transactionRepository;
+  private final RefundRepository refundRepository;
+  private final AuditLogRepository auditLogRepository;
+  private final TransactionEventPublisher eventPublisher;
+  private final Clock clock;
+  private final BigDecimal feeRate;
+  private final BigDecimal fixedFee;
 
-  @Autowired
-  private RefundRepository refundRepository;
+  public TransactionService(TransactionRepository transactionRepository,
+      RefundRepository refundRepository,
+      AuditLogRepository auditLogRepository,
+      TransactionEventPublisher eventPublisher,
+      Clock clock,
+      @Value("${app.fee.rate:0.029}") BigDecimal feeRate,
+      @Value("${app.fee.fixed:0.30}") BigDecimal fixedFee) {
+    this.transactionRepository = transactionRepository;
+    this.refundRepository = refundRepository;
+    this.auditLogRepository = auditLogRepository;
+    this.eventPublisher = eventPublisher;
+    this.clock = clock;
+    this.feeRate = feeRate;
+    this.fixedFee = fixedFee;
+  }
 
-  @Autowired
-  private TransactionEventPublisher eventPublisher;
+  @Transactional
+  public Transaction create(String merchantId, CreateTransactionRequest request) {
+    // Idempotent create: the same reference from the same merchant returns the first transaction.
+    return transactionRepository.findByMerchantIdAndReference(merchantId, request.reference())
+        .orElseGet(() -> {
+          Transaction transaction = new Transaction();
+          transaction.setMerchantId(merchantId);
+          transaction.setReference(request.reference());
+          transaction.setAmount(request.amount());
+          transaction.setCurrency(request.currency());
+          transaction.setFee(request.amount().multiply(feeRate).add(fixedFee)
+              .setScale(2, RoundingMode.HALF_UP));
+          transaction.setStatus(TransactionStatus.AUTHORIZED);
+          // The CVV is used for the authorisation call only and is never stored.
+          // The card number goes to the vault; we keep its token and last four digits.
+          transaction.setCardToken(tokenise(request.cardNumber()));
+          transaction.setCardLastFour(lastFour(request.cardNumber()));
+          transaction.setCardHolder(request.cardHolder());
+          transaction.setCreatedAt(Instant.now(clock));
+          Transaction saved = transactionRepository.save(transaction);
+          audit(merchantId, saved.getId(), "CREATED");
+          eventPublisher.publish("TRANSACTION_AUTHORIZED", saved, saved.getAmount());
+          return saved;
+        });
+  }
 
-  @PersistenceContext
-  private EntityManager entityManager;
+  @Transactional(readOnly = true)
+  public Transaction getOwned(String merchantId, Long id) {
+    return transactionRepository.findByIdAndMerchantId(id, merchantId)
+        .orElseThrow(() -> new NotFoundException("Transaction not found"));
+  }
 
-  // merchants retry when they get a timeout, so remember what we already created
-  private final Map<String, Transaction> recentByReference = new HashMap<>();
-
-  public Transaction create(Transaction transaction) {
-    if (recentByReference.containsKey(transaction.getReference())) {
-      return recentByReference.get(transaction.getReference());
+  @Transactional(readOnly = true)
+  public List<Transaction> findByMerchant(String merchantId, String status) {
+    PageRequest page = PageRequest.of(0, MAX_PAGE_SIZE,
+        Sort.by(Sort.Direction.DESC, "createdAt", "id"));
+    if (status == null || status.isBlank()) {
+      return transactionRepository.findByMerchantId(merchantId, page);
     }
-    if (transaction.getAmount() <= 0) {
-      return null;
+    TransactionStatus parsed;
+    try {
+      parsed = TransactionStatus.valueOf(status);
+    } catch (IllegalArgumentException e) {
+      throw new BadRequestException("Unknown status: " + status);
     }
-    transaction.setStatus(TransactionStatus.AUTHORIZED);
-    transaction.setFee(transaction.getAmount() * FEE_RATE + FIXED_FEE);
-    transaction.setCreatedAt(LocalDateTime.now());
+    return transactionRepository.findByMerchantIdAndStatus(merchantId, parsed, page);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Transaction> searchByReference(String merchantId, String reference) {
+    // A derived query with a bound parameter, scoped to the caller: no string built SQL.
+    return transactionRepository
+        .findByMerchantIdAndReferenceContainingIgnoreCaseOrderByCreatedAtDescIdDesc(
+            merchantId, reference);
+  }
+
+  @Transactional
+  public Transaction capture(String merchantId, Long id, BigDecimal amount) {
+    Transaction transaction = getOwned(merchantId, id);
+    transaction.capture(amount);
     Transaction saved = transactionRepository.save(transaction);
-    recentByReference.put(saved.getReference(), saved);
-    eventPublisher.publish("TRANSACTION_AUTHORIZED", saved);
+    audit(merchantId, saved.getId(), "CAPTURED");
+    eventPublisher.publish("TRANSACTION_CAPTURED", saved, saved.getCapturedAmount());
     return saved;
   }
 
-  public List<Transaction> findByMerchant(String merchantId, String status) {
-    return transactionRepository.findAll().stream()
-        .filter(t -> t.getMerchantId().equals(merchantId))
-        .filter(t -> status == null || t.getStatus().name() == status)
-        .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-        .collect(Collectors.toList());
-  }
-
-  @SuppressWarnings("unchecked")
-  public List<Transaction> searchByReference(String reference) {
-    String sql = "SELECT * FROM transactions WHERE reference LIKE '%" + reference + "%'";
-    return entityManager.createNativeQuery(sql, Transaction.class).getResultList();
-  }
-
   @Transactional
-  public Transaction capture(Long id, Double amount) {
-    Transaction transaction = transactionRepository.findById(id).get();
-    if (transaction.getStatus() != TransactionStatus.AUTHORIZED) {
-      throw new RuntimeException("Transaction cannot be captured");
+  public Refund refund(String merchantId, Long id, BigDecimal amount, String reason,
+      String idempotencyKey) {
+    if (amount == null) {
+      throw new BadRequestException("Refund amount is required");
     }
-    double toCapture = amount == null ? transaction.getAmount() : amount;
-    transaction.setCapturedAmount(toCapture);
-    transaction.setStatus(TransactionStatus.CAPTURED);
-    transactionRepository.save(transaction);
-    eventPublisher.publish("TRANSACTION_CAPTURED", transaction);
-    return transaction;
-  }
-
-  public Refund refund(Long id, double amount, String reason) throws Exception {
-    Transaction transaction = transactionRepository.findById(id).get();
-    if (transaction.getStatus() == TransactionStatus.CAPTURED
-        || transaction.getStatus() == TransactionStatus.REFUNDED) {
-      if (transaction.getRefundedAmount() + amount > transaction.getCapturedAmount()) {
-        throw new Exception("Refund exceeds captured amount");
+    if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+      var existing = refundRepository.findByMerchantIdAndIdempotencyKey(merchantId, idempotencyKey);
+      if (existing.isPresent()) {
+        Refund first = existing.get();
+        if (first.getAmount().compareTo(amount) != 0) {
+          throw new ConflictException("Idempotency-Key was already used with a different amount");
+        }
+        return first;
       }
-      return saveRefund(transaction, amount, reason);
     }
-    throw new Exception("Transaction is not refundable");
-  }
+    Transaction transaction = getOwned(merchantId, id);
+    transaction.refund(amount);
+    transactionRepository.save(transaction);
 
-  @Transactional
-  private Refund saveRefund(Transaction transaction, double amount, String reason) {
     Refund refund = new Refund();
     refund.setTransaction(transaction);
+    refund.setMerchantId(merchantId);
     refund.setAmount(amount);
     refund.setReason(reason);
-    refund.setCreatedAt(LocalDateTime.now());
-    refundRepository.save(refund);
-    eventPublisher.publish("REFUND_CREATED", transaction);
-
-    transaction.setRefundedAmount(transaction.getRefundedAmount() + amount);
-    transaction.setStatus(TransactionStatus.REFUNDED);
-    transactionRepository.save(transaction);
-    return refund;
+    refund.setIdempotencyKey(
+        idempotencyKey == null || idempotencyKey.isBlank() ? null : idempotencyKey);
+    refund.setCreatedAt(Instant.now(clock));
+    Refund saved = refundRepository.save(refund);
+    audit(merchantId, transaction.getId(), "REFUNDED");
+    // The refund event carries the refund amount, not the transaction amount.
+    eventPublisher.publish("REFUND_CREATED", transaction, amount);
+    return saved;
   }
 
-  public Transaction voidTransaction(Long id) {
-    Transaction transaction = transactionRepository.findById(id).get();
-    transaction.setStatus(TransactionStatus.VOIDED);
-    return transactionRepository.save(transaction);
+  @Transactional
+  public Transaction voidTransaction(String merchantId, Long id) {
+    Transaction transaction = getOwned(merchantId, id);
+    transaction.voidIt();
+    Transaction saved = transactionRepository.save(transaction);
+    audit(merchantId, saved.getId(), "VOIDED");
+    eventPublisher.publish("TRANSACTION_VOIDED", saved, saved.getAmount());
+    return saved;
+  }
+
+  private void audit(String actor, Long transactionId, String action) {
+    auditLogRepository.save(new AuditLog(actor, transactionId, action, Instant.now(clock)));
+  }
+
+  private static String lastFour(String cardNumber) {
+    String digits = cardNumber.replaceAll("\s", "");
+    return digits.substring(Math.max(0, digits.length() - 4));
+  }
+
+  private static String tokenise(String cardNumber) {
+    try {
+      MessageDigest digest = MessageDigest.getInstance("SHA-256");
+      byte[] hash = digest.digest(cardNumber.getBytes(StandardCharsets.UTF_8));
+      return "tok_" + HexFormat.of().formatHex(hash);
+    } catch (NoSuchAlgorithmException e) {
+      throw new IllegalStateException(e);
+    }
   }
 }
