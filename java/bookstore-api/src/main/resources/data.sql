@@ -34,7 +34,15 @@ INSERT INTO reviews (id, reviewer_name, content, rating, created_at, book_id) VA
 INSERT INTO reviews (id, reviewer_name, content, rating, created_at, book_id) VALUES (14, 'Noah Clark', 'The social commentary is sharp and still resonates.', 4, '2024-08-10T16:00:00', 9);
 INSERT INTO reviews (id, reviewer_name, content, rating, created_at, book_id) VALUES (15, 'Olivia Hall', 'A beautiful story about love and good sense. Underrated compared to Pride and Prejudice.', 4, '2024-08-15T09:30:00', 10);
 
+-- Categories (Task 13)
+INSERT INTO categories (id, name, description) VALUES (1, 'Bestsellers', 'Books that have topped the sales charts.');
+INSERT INTO categories (id, name, description) VALUES (2, 'Classics', 'Enduring works of literature.');
+INSERT INTO categories (id, name, description) VALUES (3, 'Award Winners', 'Books that have won major literary awards.');
+INSERT INTO categories (id, name, description) VALUES (4, 'Staff Picks', 'Hand-picked favourites of the bookstore staff.');
+INSERT INTO categories (id, name, description) VALUES (5, 'New Releases', 'Recently published books.');
+
 -- Reset identity sequences so new inserts get IDs after seeded data
 ALTER TABLE authors ALTER COLUMN id RESTART WITH 6;
 ALTER TABLE books ALTER COLUMN id RESTART WITH 11;
 ALTER TABLE reviews ALTER COLUMN id RESTART WITH 16;
+ALTER TABLE categories ALTER COLUMN id RESTART WITH 6;
