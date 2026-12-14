@@ -9,7 +9,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("devices drill: remove this line to begin part 1")
 class DeviceLifecycleManagerTest {
 
     @Test
@@ -83,7 +82,6 @@ class DeviceLifecycleManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void registerDeviceStoresASupportedNewDevice() {
         DeviceLifecycleManager manager = new DeviceLifecycleManager();
         Device device = new Device("D-1", "SENSOR", "WAREHOUSE-A", "REGISTERED", 1, 30, 0);
@@ -97,7 +95,6 @@ class DeviceLifecycleManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void registerDeviceRejectsUnsupportedDuplicateAndNonRegisteredDevices() {
         DeviceLifecycleManager manager = new DeviceLifecycleManager();
         Device original = new Device("D-1", "SENSOR", "WAREHOUSE-A", "REGISTERED", 1, 30, 0);
@@ -117,7 +114,6 @@ class DeviceLifecycleManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void devicesDueForMaintenanceListsActiveDevicesInIdOrder() {
         DeviceLifecycleManager manager = new DeviceLifecycleManager();
         manager.devices.put("D-3", new Device("D-3", "SENSOR", "WAREHOUSE-A", "ACTIVE", 1, 10, 0));
@@ -131,7 +127,6 @@ class DeviceLifecycleManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void devicesDueForMaintenanceIsEmptyWhenNothingIsDue() {
         DeviceLifecycleManager manager = new DeviceLifecycleManager();
         assertThat(manager.getDevicesDueForMaintenance(50)).isEmpty();

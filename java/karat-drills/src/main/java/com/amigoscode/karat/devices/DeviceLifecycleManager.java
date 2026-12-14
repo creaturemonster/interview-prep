@@ -50,6 +50,10 @@ public class DeviceLifecycleManager {
         if (!VALID_STATUSES.contains(newStatus)) {
             return false;
         }
+        java.util.Set<String> allowed = VALID_TRANSITIONS.get(device.status);
+        if (allowed == null || !allowed.contains(newStatus)) {
+            return false;
+        }
         device.status = newStatus;
         return true;
     }
@@ -60,7 +64,12 @@ public class DeviceLifecycleManager {
      * same ID is already registered, and its status is REGISTERED. Otherwise nothing changes.
      */
     public boolean registerDevice(Device device) {
-        throw new UnsupportedOperationException("part 2");
+        if (device == null) return false;
+        if (!SUPPORTED_DEVICE_TYPES.contains(device.deviceType)) return false;
+        if (devices.containsKey(device.deviceId)) return false;
+        if (!"REGISTERED".equals(device.status)) return false;
+        devices.put(device.deviceId, device);
+        return true;
     }
 
     /**
@@ -69,6 +78,11 @@ public class DeviceLifecycleManager {
      * ascending order.
      */
     public List<String> getDevicesDueForMaintenance(int currentDay) {
-        throw new UnsupportedOperationException("part 2");
+        List<String> result = new ArrayList<>();
+        for (Device d : devices.values()) {
+            if ("ACTIVE".equals(d.status) && d.nextMaintenanceDay <= currentDay) result.add(d.deviceId);
+        }
+        java.util.Collections.sort(result);
+        return result;
     }
 }
