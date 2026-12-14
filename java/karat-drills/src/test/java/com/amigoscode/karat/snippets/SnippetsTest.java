@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** Five snippets from the theory half of the interview. Every test fails until its snippet is fixed. */
-@Disabled("snippets drill: remove this line to begin")
 class SnippetsTest {
 
     @Test

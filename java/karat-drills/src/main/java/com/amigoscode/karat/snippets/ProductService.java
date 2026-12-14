@@ -25,6 +25,6 @@ public class ProductService {
 
     /** Returns the product, or throws {@link ProductNotFoundException} if there is none. */
     public Product getProduct(long id) {
-        return repository.findById(id).get();
+        return repository.findById(id).orElseThrow(() -> new ProductNotFoundException(id));
     }
 }

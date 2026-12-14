@@ -24,7 +24,9 @@ public class UserDirectory {
     public boolean rename(String oldUsername, String newUsername) {
         for (User user : users) {
             if (user.getUsername().equals(oldUsername)) {
+                users.remove(user);
                 user.setUsername(newUsername);
+                users.add(user);
                 return true;
             }
         }

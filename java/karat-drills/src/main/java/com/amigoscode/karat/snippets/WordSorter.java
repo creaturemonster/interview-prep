@@ -18,12 +18,6 @@ public final class WordSorter {
      * order. The list passed in is not changed.
      */
     public static List<String> sortedByLength(List<String> words) {
-        Collections.sort(words, new Comparator<String>() {
-            @Override
-            public int compare(String s1, String s2) {
-                return s1.length() - s2.length();
-            }
-        });
-        return words;
+        return words.stream().sorted(Comparator.comparingInt(String::length)).toList();
     }
 }
