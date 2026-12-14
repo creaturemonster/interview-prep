@@ -40,16 +40,17 @@ public class StockCollection {
 
     /** Returns the maximum price recorded in this collection, or -1 if there are no records. */
     public int getMaxPrice() {
-        return priceRecords.stream().mapToInt(record -> record.price).max().getAsInt();
+        return priceRecords.stream().mapToInt(record -> record.price).max().orElse(-1);
     }
 
     /** Returns the minimum price recorded in this collection, or -1 if there are no records. */
     public int getMinPrice() {
-        return priceRecords.stream().mapToInt(record -> record.price).min().getAsInt();
+        return priceRecords.stream().mapToInt(record -> record.price).min().orElse(-1);
     }
 
     /** Returns the average price recorded in this collection, or -1.0 if there are no records. */
     public double getAvgPrice() {
+        if (priceRecords.isEmpty()) return -1.0;
         double total = priceRecords.stream().mapToInt(record -> record.price).sum();
         return total / priceRecords.size();
     }
@@ -68,6 +69,16 @@ public class StockCollection {
      * </ol>
      */
     public PriceChange getBiggestChange() {
-        throw new UnsupportedOperationException("part 2");
+        if (priceRecords.size() < 2) return null;
+        List<PriceRecord> sorted = new ArrayList<>(priceRecords);
+        sorted.sort(java.util.Comparator.comparing(r -> r.date));
+        PriceChange best = null;
+        for (int i = 1; i < sorted.size(); i++) {
+            int change = sorted.get(i).price - sorted.get(i - 1).price;
+            if (best == null || Math.abs(change) > Math.abs(best.change())) {
+                best = new PriceChange(change, sorted.get(i - 1).date, sorted.get(i).date);
+            }
+        }
+        return best;
     }
 }
