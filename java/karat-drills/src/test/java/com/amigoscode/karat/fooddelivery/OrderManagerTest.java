@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.within;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("fooddelivery drill: remove this line to begin part 1")
 class OrderManagerTest {
 
     @Test
@@ -32,7 +31,6 @@ class OrderManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void addDelivery() {
         OrderManager om = new OrderManager();
         om.addOrder(new Order(1, 10, 100, 25.0, 3.2, OrderStatus.DELIVERED));
@@ -46,7 +44,6 @@ class OrderManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void averageDeliveryTimeByRestaurant() {
         OrderManager om = new OrderManager();
         om.addOrder(new Order(1, 10, 100, 25.0, 3.2, OrderStatus.DELIVERED));
@@ -66,7 +63,6 @@ class OrderManagerTest {
     }
 
     @Test
-    @Disabled("part 3: remove this line when part 2 is green")
     void deliveryFees() {
         OrderManager om = new OrderManager();
         om.addOrder(new Order(1, 10, 100, 25.0, 1.0, OrderStatus.PLACED));

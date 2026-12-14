@@ -23,6 +23,7 @@ import java.util.Map;
 public class OrderManager {
 
     public final List<Order> orders = new ArrayList<>();
+    private final java.util.Map<Integer, List<Delivery>> deliveriesByOrder = new java.util.HashMap<>();
 
     public void addOrder(Order order) {
         orders.add(order);
@@ -45,7 +46,7 @@ public class OrderManager {
         int total = orders.size();
         int active = 0;
         for (Order order : orders) {
-            if (order.status == OrderStatus.PLACED || order.status == OrderStatus.PREPARING) {
+            if (order.status == OrderStatus.PLACED || order.status == OrderStatus.PREPARING || order.status == OrderStatus.OUT_FOR_DELIVERY) {
                 active++;
             }
         }
@@ -64,7 +65,11 @@ public class OrderManager {
      * delivery is ignored and {@code false} is returned.
      */
     public boolean addDelivery(int orderId, Delivery delivery) {
-        throw new UnsupportedOperationException("part 2");
+        for (Order o : orders) if (o.orderId == orderId) {
+            deliveriesByOrder.computeIfAbsent(orderId, k -> new ArrayList<>()).add(delivery);
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -73,7 +78,18 @@ public class OrderManager {
      * with no deliveries has no average and is left out.
      */
     public Map<Integer, Double> getAverageDeliveryTimeByRestaurant() {
-        throw new UnsupportedOperationException("part 2");
+        java.util.Map<Integer, Integer> restaurantByOrder = new java.util.HashMap<>();
+        for (Order o : orders) restaurantByOrder.put(o.orderId, o.restaurantId);
+        java.util.Map<Integer, Long> sums = new java.util.HashMap<>();
+        java.util.Map<Integer, Integer> counts = new java.util.HashMap<>();
+        for (var e : deliveriesByOrder.entrySet()) {
+            Integer rest = restaurantByOrder.get(e.getKey());
+            if (rest == null) continue;
+            for (Delivery d : e.getValue()) { sums.merge(rest, (long) d.getDurationMinutes(), Long::sum); counts.merge(rest, 1, Integer::sum); }
+        }
+        Map<Integer, Double> result = new java.util.HashMap<>();
+        for (var e : sums.entrySet()) result.put(e.getKey(), (double) e.getValue() / counts.get(e.getKey()));
+        return result;
     }
 
     /**
@@ -90,6 +106,16 @@ public class OrderManager {
      * Example: distance 2.1 km and order value 35.0: roundedKm = 3, base = 4, 50% off, fee = 2.0.
      */
     public Map<Integer, Double> getDeliveryFees() {
-        throw new UnsupportedOperationException("part 3");
+        Map<Integer, Double> result = new java.util.HashMap<>();
+        for (Order o : orders) {
+            long roundedKm = (long) Math.ceil(o.distanceKm);
+            double base = 2.0 + Math.max(0, roundedKm - 1) * 1.0;
+            double fee;
+            if (o.orderValue >= 50.0) fee = 0.0;
+            else if (o.orderValue >= 30.0) fee = base * 0.5;
+            else fee = base;
+            result.put(o.orderId, fee);
+        }
+        return result;
     }
 }
