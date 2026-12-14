@@ -45,6 +45,19 @@ One user story at a time. Open [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md), cover
 below the current task, start a timer. Talk through the approach and its complexity first, then
 write the code, then the tests.
 
+## Fix Pass (2026-12-14)
+
+All drills implemented independently (no solutions branch consulted); official checks in `checks/` used only to verify.
+
+- Task 1 — LargestElements: single-pass largest/second-largest (distinct, `OptionalInt`, no sentinel), min-heap kth largest (duplicates counted, caller's array untouched). Own tests: 5. Official check `largest-elements`: 15/15.
+- Task 2 — MaxSubarray: Kadane with `long` sums (no overflow, all-negative correct); stretch `maxSubarray` returns indices with ties to the earliest end, then shortest. Own tests: 4. Official check `max-subarray`: 12/12.
+- Task 3 — PairSum: every pair via one right-to-left HashMap pass + reverse (sorted by i then j, unmodifiable result, long complement so no overflow); stretch `countPairs` in O(n) as `long`. Own tests: 4. Official check `pair-sum`: 13/13.
+- Task 4 — OrderTimeline: defensive copy, sorted validation, one half-open `lowerBound` for both queries, `[from, to)` windows, long-extreme safe. Own tests: 2. Official check `order-timeline`: 18/18.
+- Task 5 — DestinationCity: O(n) HashSet-of-origins version and streams/collectors rewrite with identical contract; loop errors contain "loop", multiple dead ends are all named; `Leg` rejects null cities. Own tests: 3. Official check `destination-city`: 27/27.
+- Task 5 Follow-up 2 — ZoneStats: `ordersPerZone` in zone-name order (`TreeMap` grouping), `busiestZone` with alphabetical tie-break independent of hash order; `Order` rejects a null zone. Own tests: 2. Official check `zone-stats`: 11/11.
+
+Final counts: own tests `./mvnw test` — 20 run, 0 failures, 0 skipped. Official checks `./mvnw test -Dcheck=all` — 96 run, 0 failures. Baseline before the fix pass was 2 run / 1 skipped (the `@Disabled` story-1 test, now enabled and expanded).
+
 ## Solution
 
 `git checkout solutions/array-drills` then `./mvnw test`.
