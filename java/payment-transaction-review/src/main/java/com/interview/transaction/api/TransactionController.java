@@ -45,7 +45,7 @@ public class TransactionController {
     return merchantId;
   }
 
-  @PostMapping("/create")
+  @PostMapping
   public ResponseEntity<TransactionResponse> create(@AuthenticationPrincipal Jwt jwt,
       @Valid @RequestBody CreateTransactionRequest request) {
     Transaction created = transactionService.create(merchantId(jwt), request);
@@ -78,24 +78,19 @@ public class TransactionController {
 
   @PostMapping("/{id}/capture")
   public TransactionResponse capture(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
-      @RequestParam(required = false) BigDecimal amount,
       @Valid @RequestBody(required = false) CaptureRequest request) {
-    BigDecimal effective = request != null && request.amount() != null ? request.amount() : amount;
+    BigDecimal effective = request != null ? request.amount() : null;
     return TransactionResponse.from(transactionService.capture(merchantId(jwt), id, effective));
   }
 
+  // The refund amount travels in the JSON request body only: the legacy
+  // ?amount= query-parameter form was removed with defect 31's full fix.
   @PostMapping("/{id}/refund")
   public RefundResponse refund(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
-      @RequestParam(required = false) BigDecimal amount,
-      @RequestParam(required = false) String reason,
       @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
-      @RequestBody(required = false) RefundRequest request) {
-    BigDecimal effectiveAmount = request != null && request.amount() != null
-        ? request.amount() : amount;
-    String effectiveReason = request != null && request.reason() != null
-        ? request.reason() : reason;
-    return RefundResponse.from(transactionService.refund(merchantId(jwt), id, effectiveAmount,
-        effectiveReason, idempotencyKey));
+      @Valid @RequestBody RefundRequest request) {
+    return RefundResponse.from(transactionService.refund(merchantId(jwt), id, request.amount(),
+        request.reason(), idempotencyKey));
   }
 
   // Void is a POST: a GET must never change state.

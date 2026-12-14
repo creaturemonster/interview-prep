@@ -46,7 +46,7 @@ class PaymentApiIntegrationTest {
   private JdbcTemplate jdbcTemplate;
 
   private static String token(String merchant, String... scopes) {
-    String claims = "{\"iss\":\"practice-idp\",\"sub\":\"" + merchant + "-api\",\"merchant_id\":\""
+    String claims = "{\"iss\":\"practice-idp\",\"aud\":\"transaction-service\",\"sub\":\"" + merchant + "-api\",\"merchant_id\":\""
         + merchant + "\",\"scope\":\"" + String.join(" ", scopes) + "\"}";
     return sign(claims, SECRET);
   }
@@ -73,8 +73,15 @@ class PaymentApiIntegrationTest {
         + ", \"currency\": \"EUR\", \"cardNumber\": \"4242424242424242\", \"cardHolder\": \"Test Holder\", \"cvv\": \"737\"}";
   }
 
+  private long createOne(String token, long amount) throws Exception {
+    MvcResult created = mvc.perform(post(URL).header("Authorization", "Bearer " + token)
+        .contentType(MediaType.APPLICATION_JSON).content(createBody("ref-" + UUID.randomUUID(), amount)))
+        .andExpect(status().isCreated()).andReturn();
+    return objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
+  }
+
   private long createCaptured(String token, long amount) throws Exception {
-    MvcResult created = mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + token)
+    MvcResult created = mvc.perform(post(URL).header("Authorization", "Bearer " + token)
         .contentType(MediaType.APPLICATION_JSON).content(createBody("ref-" + UUID.randomUUID(), amount)))
         .andExpect(status().isCreated()).andReturn();
     long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
@@ -89,22 +96,42 @@ class PaymentApiIntegrationTest {
   }
 
   @Test
+  void tokenWithWrongAudienceIs401() throws Exception {
+    String claims = "{\"iss\":\"practice-idp\",\"aud\":\"some-other-service\",\"sub\":\"merchant-a-api\","
+        + "\"merchant_id\":\"merchant-a\",\"scope\":\"transactions:read\"}";
+    mvc.perform(get(URL + "/1").header("Authorization", "Bearer " + sign(claims, SECRET)))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void tokenWithWrongIssuerIs401() throws Exception {
+    String claims = "{\"iss\":\"evil-idp\",\"aud\":\"transaction-service\",\"sub\":\"merchant-a-api\","
+        + "\"merchant_id\":\"merchant-a\",\"scope\":\"transactions:read\"}";
+    mvc.perform(get(URL + "/1").header("Authorization", "Bearer " + sign(claims, SECRET)))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void crossMerchantReadIs404() throws Exception {
-    mvc.perform(get(URL + "/3").header("Authorization", "Bearer " + B))
+    long id = createOne(A, 55);
+    mvc.perform(get(URL + "/" + id).header("Authorization", "Bearer " + B))
         .andExpect(status().isNotFound());
-    mvc.perform(get(URL + "/3").header("Authorization", "Bearer " + A))
+    mvc.perform(get(URL + "/" + id).header("Authorization", "Bearer " + A))
         .andExpect(status().isOk());
   }
 
   @Test
   void readOnlyTokenCannotRefund() throws Exception {
-    mvc.perform(post(URL + "/3/refund").header("Authorization", "Bearer " + B_READ_ONLY)
+    long id = createCaptured(B, 100);
+    mvc.perform(post(URL + "/" + id + "/refund").header("Authorization", "Bearer " + B_READ_ONLY)
         .contentType(MediaType.APPLICATION_JSON).content("{\"amount\": 1}"))
         .andExpect(status().isForbidden());
   }
 
   @Test
   void statusFilterMatchesAndUnknownStatusIs400() throws Exception {
+    createCaptured(A, 10);
+    createCaptured(A, 20);
     MvcResult list = mvc.perform(get(URL).param("status", "CAPTURED")
         .header("Authorization", "Bearer " + A)).andExpect(status().isOk()).andReturn();
     JsonNode rows = objectMapper.readTree(list.getResponse().getContentAsString());
@@ -130,19 +157,21 @@ class PaymentApiIntegrationTest {
 
   @Test
   void createIgnoresClientSuppliedIdAndHidesCardData() throws Exception {
-    String body = "{\"id\": 3, \"status\": \"VOIDED\", \"reference\": \"ref-" + UUID.randomUUID()
+    long existingId = createOne(A, 15);
+    String body = "{\"id\": " + existingId + ", \"status\": \"VOIDED\", \"reference\": \"ref-" + UUID.randomUUID()
         + "\", \"amount\": 25, \"currency\": \"EUR\", \"cardNumber\": \"4242424242424242\", \"cardHolder\": \"Test Holder\", \"cvv\": \"737\"}";
-    MvcResult created = mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+    MvcResult created = mvc.perform(post(URL).header("Authorization", "Bearer " + A)
         .contentType(MediaType.APPLICATION_JSON).content(body))
         .andExpect(status().isCreated()).andReturn();
     String text = created.getResponse().getContentAsString();
     JsonNode node = objectMapper.readTree(text);
-    assertThat(node.get("id").asLong()).isNotEqualTo(3L);
+    assertThat(node.get("id").asLong()).isNotEqualTo(existingId);
     assertThat(node.get("status").asText()).isEqualTo("AUTHORIZED");
     assertThat(text).doesNotContain("4242424242424242").doesNotContain("737")
         .doesNotContain("cardNumber").doesNotContain("cvv");
-    // Transaction 3 is untouched.
-    mvc.perform(get(URL + "/3").header("Authorization", "Bearer " + A)).andExpect(status().isOk());
+    // The pre-existing transaction is untouched.
+    mvc.perform(get(URL + "/" + existingId).header("Authorization", "Bearer " + A))
+        .andExpect(status().isOk());
     // The CVV is not stored in any table.
     Integer cvvColumns = jdbcTemplate.queryForObject(
         "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE UPPER(COLUMN_NAME) = 'CVV'",
@@ -152,13 +181,13 @@ class PaymentApiIntegrationTest {
 
   @Test
   void badCreateRequestsAre400() throws Exception {
-    mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+    mvc.perform(post(URL).header("Authorization", "Bearer " + A)
         .contentType(MediaType.APPLICATION_JSON).content("{}"))
         .andExpect(status().isBadRequest());
-    mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+    mvc.perform(post(URL).header("Authorization", "Bearer " + A)
         .contentType(MediaType.APPLICATION_JSON).content(createBody("ref-x", 0)))
         .andExpect(status().isBadRequest());
-    mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+    mvc.perform(post(URL).header("Authorization", "Bearer " + A)
         .contentType(MediaType.APPLICATION_JSON)
         .content("{\"reference\": \"ref-y\", \"amount\": 5, \"cardNumber\": \"4242424242424242\", \"cardHolder\": \"T\", \"cvv\": \"737\"}"))
         .andExpect(status().isBadRequest());
@@ -166,7 +195,7 @@ class PaymentApiIntegrationTest {
 
   @Test
   void voidFlow() throws Exception {
-    MvcResult created = mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+    MvcResult created = mvc.perform(post(URL).header("Authorization", "Bearer " + A)
         .contentType(MediaType.APPLICATION_JSON).content(createBody("ref-" + UUID.randomUUID(), 30)))
         .andExpect(status().isCreated()).andReturn();
     long id = objectMapper.readTree(created.getResponse().getContentAsString()).get("id").asLong();
@@ -221,6 +250,28 @@ class PaymentApiIntegrationTest {
         .header("Authorization", "Bearer " + A)).andExpect(status().isOk()).andReturn()
         .getResponse().getContentAsString());
     assertThat(after.get("refundedAmount").asDouble()).isEqualTo(30.0);
+  }
+
+  @Test
+  void legacyCreatePathIsGone() throws Exception {
+    // The legacy /create path is gone: the path pattern only serves GET /{id},
+    // so a POST there is 405 (and in no case does it create anything).
+    mvc.perform(post(URL + "/create").header("Authorization", "Bearer " + A)
+        .contentType(MediaType.APPLICATION_JSON).content(createBody("ref-" + UUID.randomUUID(), 10)))
+        .andExpect(status().isMethodNotAllowed());
+  }
+
+  @Test
+  void refundAmountAsQueryParameterIsGone() throws Exception {
+    long id = createCaptured(A, 100);
+    // No JSON body, amount only as a query parameter: the legacy form must not refund.
+    mvc.perform(post(URL + "/" + id + "/refund").param("amount", "10")
+        .header("Authorization", "Bearer " + A))
+        .andExpect(status().isBadRequest());
+    JsonNode after = objectMapper.readTree(mvc.perform(get(URL + "/" + id)
+        .header("Authorization", "Bearer " + A)).andExpect(status().isOk()).andReturn()
+        .getResponse().getContentAsString());
+    assertThat(after.get("refundedAmount").asDouble()).isEqualTo(0.0);
   }
 
   @Test
