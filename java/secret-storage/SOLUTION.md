@@ -79,7 +79,7 @@ from this repository.
   literal password assigned in a YAML/properties file while ignoring
   `${...}` placeholders.
 - `.pre-commit-config.yaml` runs gitleaks on staged changes.
-- CI (`.github/workflows/secret-storage.yml` at the repo root) runs the same
+- CI (the workflow staged in `ci/secret-storage.yml` in this project — it activates once moved to `.github/workflows/` at the repo root, which needs a token with `workflow` scope) runs the same
   scan over the **full history** (`fetch-depth: 0`) plus the test suite.
 - Server-side: enable GitHub secret scanning with push protection, which can
   block a push even when a local hook was skipped with `--no-verify`.
