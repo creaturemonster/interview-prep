@@ -1,123 +1,123 @@
 package com.amigoscode.fixit;
 
+import java.time.Clock;
 import java.time.LocalTime;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
- * Calculates the delivery fee for an order. It is in production and customers are being charged
- * the wrong amount: four tests in {@code DeliveryFeeServiceTest} fail.
+ * Calculates the delivery fee for an order.
  *
- * <p>Pricing rules, as agreed with the product team (the tests encode these):
+ * <p>Pricing rules, as agreed with the product team (the tests encode these; the numbers
+ * themselves live in {@link PricingRules#STANDARD}):
  * <ol>
- *   <li>Distance must be more than 0 km and at most 15 km, otherwise the order is rejected.</li>
- *   <li>The base fee is 2.49 and covers the first 3 km. Every started km after that adds 0.50.</li>
- *   <li>Baskets under 10.00 pay a small-order fee of 1.00.</li>
- *   <li>Peak hours add 1.00. Peak is 12:00 to 14:00 and 19:00 to 21:00, start included,
- *       end excluded.</li>
- *   <li>Baskets of 30.00 or more get free delivery: the fee is 0.00.</li>
+ *   <li>Distance must be more than 0 km and at most the rules' maximum, otherwise the order is rejected.</li>
+ *   <li>The base fee covers the first included kilometres. Every started km after that adds the extra-km fee.</li>
+ *   <li>Baskets under the small-order threshold pay the small-order fee.</li>
+ *   <li>Peak windows add the peak surcharge. Windows are half-open: start included, end excluded.</li>
+ *   <li>Baskets at or over the free-delivery threshold get free delivery: the fee is zero.</li>
  *   <li>Voucher codes are case-insensitive. Unknown or missing codes are ignored.
  *     <ul>
- *       <li>{@code FREEDEL}: the fee becomes 0.00</li>
+ *       <li>{@code FREEDEL}: the fee becomes zero</li>
  *       <li>{@code SAVE15}: 15% off the fee</li>
- *       <li>{@code EURO1}: 1.00 off the fee, never below 0.00</li>
+ *       <li>{@code EURO1}: 1.00 off the fee, never below zero</li>
  *     </ul>
  *   </li>
- *   <li>The result is rounded to the cent, half up.</li>
+ *   <li>Money is held in cents; the one rounding rule (half up) lives in {@link Money}.</li>
  * </ol>
+ *
+ * <p>Time comes from the injected {@link Clock} (peak is evaluated in the clock's zone);
+ * there is no {@code LocalTime.now()} and no test-only overload.
  */
 public class DeliveryFeeService {
 
-    public double calculateFee(double d, double b, String v) {
-        return calculateFee(d, b, v, LocalTime.now());
+    private static final System.Logger LOGGER = System.getLogger(DeliveryFeeService.class.getName());
+
+    private final PricingRules rules;
+    private final VoucherCatalog voucherCatalog;
+    private final Clock clock;
+
+    public DeliveryFeeService(PricingRules rules, VoucherCatalog voucherCatalog, Clock clock) {
+        this.rules = Objects.requireNonNull(rules, "rules");
+        this.voucherCatalog = Objects.requireNonNull(voucherCatalog, "voucherCatalog");
+        this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    // added so the tests can pass a time
-    public double calculateFee(double d, double b, String v, LocalTime t) {
-        System.out.println("calculateFee called d=" + d + " b=" + b + " v=" + v + " t=" + t);
+    /** Production wiring: standard rules and catalog, system clock in the default zone. */
+    public DeliveryFeeService() {
+        this(PricingRules.STANDARD, VoucherCatalog.standard(), Clock.systemDefaultZone());
+    }
 
-        // check distance
-        if (d <= 0) {
-            System.out.println("ERROR bad distance " + d);
-            throw new IllegalArgumentException("bad distance");
-        }
-        if (d > 15) {
-            System.out.println("ERROR too far " + d);
-            throw new IllegalArgumentException("too far");
-        }
+    public DeliveryFeeService(Clock clock) {
+        this(PricingRules.STANDARD, VoucherCatalog.standard(), clock);
+    }
 
-        // check basket
-        if (b < 0) {
-            System.out.println("ERROR bad basket " + b);
-            throw new IllegalArgumentException("bad basket");
+    public Money calculateFee(DeliveryRequest request) {
+        Objects.requireNonNull(request, "request");
+        requireDeliverable(request);
+        if (qualifiesForFreeDelivery(request.basket())) {
+            LOGGER.log(System.Logger.Level.DEBUG, () -> "free delivery for basket " + request.basket());
+            return Money.ZERO;
         }
+        Money fee = rules.baseFee()
+                .plus(extraDistanceFee(request.distanceKm()))
+                .plus(smallOrderFee(request.basket()))
+                .plus(peakSurcharge(LocalTime.now(clock)));
+        Money finalFee = applyVoucher(fee, request.voucherCode());
+        LOGGER.log(System.Logger.Level.DEBUG, () -> "fee " + finalFee + " for " + request);
+        return finalFee;
+    }
 
-        double f = 2.49;
+    private void requireDeliverable(DeliveryRequest request) {
+        double distanceKm = request.distanceKm();
+        if (Double.isNaN(distanceKm) || Double.isInfinite(distanceKm) || distanceKm <= 0) {
+            throw new IllegalArgumentException("distance must be more than 0 km, was " + distanceKm);
+        }
+        if (distanceKm > rules.maxDistanceKm()) {
+            throw new IllegalArgumentException(
+                    "distance " + distanceKm + " km exceeds the maximum " + rules.maxDistanceKm() + " km");
+        }
+        if (request.basket() == null) {
+            throw new IllegalArgumentException("basket must not be null");
+        }
+        if (request.basket().isNegative()) {
+            throw new IllegalArgumentException("basket must not be negative, was " + request.basket());
+        }
+    }
 
-        // extra km
-        if (d > 3) {
-            double extra = d - 3;
-            int km = (int) Math.ceil(extra);
-            f = f + km * 0.5;
-            System.out.println("extra km: " + km + " fee now " + f);
-        }
+    private boolean qualifiesForFreeDelivery(Money basket) {
+        return basket.isAtLeast(rules.freeDeliveryThreshold());
+    }
 
-        // small basket
-        if (b < 10) {
-            f = f + 1.0;
-            System.out.println("small basket, fee now " + f);
+    private Money extraDistanceFee(double distanceKm) {
+        if (distanceKm <= rules.includedDistanceKm()) {
+            return Money.ZERO;
         }
+        int startedExtraKm = (int) Math.ceil(distanceKm - rules.includedDistanceKm());
+        return rules.extraKmFee().times(startedExtraKm);
+    }
 
-        // peak
-        int h = t.getHour();
-        boolean p = false;
-        if (h >= 12 && h < 14) {
-            p = true;
-        }
-        if (h >= 19 && h < 21) {
-            p = true;
-        }
-        if (p) {
-            f = f + 1.0;
-            System.out.println("peak, fee now " + f);
-        }
+    private Money smallOrderFee(Money basket) {
+        return basket.isLessThan(rules.smallOrderThreshold()) ? rules.smallOrderFee() : Money.ZERO;
+    }
 
-        // free delivery
-        if (b >= 30) {
-            f = 0;
-            System.out.println("free delivery");
-        }
+    private Money peakSurcharge(LocalTime time) {
+        boolean peak = rules.peakWindows().stream().anyMatch(window -> window.contains(time));
+        return peak ? rules.peakSurcharge() : Money.ZERO;
+    }
 
-        // voucher
-        double disc = 0;
-        try {
-            String code = v.trim().toUpperCase();
-            if (code.equals("FREEDEL")) {
-                f = 0;
-                System.out.println("voucher FREEDEL");
-            } else if (code.equals("SAVE15")) {
-                f = f * 0.85;
-                System.out.println("voucher SAVE15, fee now " + f);
-            } else if (code.equals("EURO1")) {
-                disc = 1.0;
-                System.out.println("voucher EURO1, fee now " + f);
-            } else {
-                System.out.println("unknown voucher " + code);
-            }
-        } catch (Exception e) {
-            // ignore
+    private Money applyVoucher(Money fee, String voucherCode) {
+        if (voucherCode == null || voucherCode.isBlank()) {
+            return fee; // no voucher: handled explicitly, not by catching an exception
         }
-
-        // apply discount
-        if (disc > 0) {
-            f = f - disc;
+        String normalizedCode = voucherCode.trim().toUpperCase(Locale.ROOT);
+        Optional<Voucher> voucher = voucherCatalog.find(normalizedCode);
+        if (voucher.isEmpty()) {
+            LOGGER.log(System.Logger.Level.INFO, () -> "unknown voucher code ignored: " + normalizedCode);
+            return fee;
         }
-        if (f < 0) {
-            f = 0;
-        }
-
-        // round to cents
-        f = Math.round(f * 100) / 100.0;
-
-        System.out.println("final fee " + f);
-        return f;
+        LOGGER.log(System.Logger.Level.DEBUG, () -> "applying voucher " + normalizedCode);
+        return voucher.get().apply(fee);
     }
 }
