@@ -27,6 +27,39 @@ Time box: **35 minutes**.
 - The service is `src/main/java/com/amigoscode/fixit/DeliveryFeeService.java`. Its Javadoc is the
   pricing spec the tests encode.
 
+## Fix Pass (Dec 14, 2026, branch `fix/fix-the-service`)
+
+Baseline on `main`: `Tests run: 17, Failures: 4, Errors: 0, Skipped: 1` (as documented above).
+Final: **`Tests run: 42, Failures: 0, Errors: 0, Skipped: 0`** via `./mvnw test`.
+
+- **Task 1 — the 4 bugs, fixed in the code, no test edited:** free-delivery threshold
+  `b > 30` → `b >= 30`; `Math.floor(f * 100) / 100` truncation → half-up rounding to the cent;
+  EURO1 subtracted `disc` twice (inside the voucher block and again in the apply-discount
+  block) → subtracted once; lunch peak `h <= 14` → `h < 14` (half-open, like the dinner window).
+  After this step: 17 run, 0 failures, 1 skipped.
+- **Task 2 — production-ready refactor:** money is a `Money` record in `long` cents with the
+  single HALF_UP rounding rule; magic numbers are the injected `PricingRules` record
+  (`PricingRules.STANDARD`); time comes from an injected `java.time.Clock` and peak windows are
+  half-open `TimeWindow` records evaluated in the clock's zone (no `LocalTime.now()`, no
+  test-only overload); vouchers are a sealed `Voucher` interface (`FreeDelivery`, `PercentOff`,
+  `AmountOff`) behind a `VoucherCatalog` interface, looked up as an `Optional` — a null/blank
+  code is handled explicitly and an unknown code is logged at INFO and ignored, with no
+  swallowed exception; `System.out.println` is replaced by `System.Logger` (lazy DEBUG);
+  the long method is split into `requireDeliverable`, `qualifiesForFreeDelivery`,
+  `extraDistanceFee`, `smallOrderFee`, `peakSurcharge` and `applyVoucher`, inputs are a
+  `DeliveryRequest` record, and validation fails fast (NaN/infinite distance and negative
+  basket rejected with specific messages). The original 15 test scenarios keep the same inputs
+  and expected amounts, adapted mechanically to the new API, plus 10 new service tests
+  (boundaries, time zones, injected rules, amount-off floor) and a 5-test `MoneyTest`:
+  DeliveryFeeServiceTest 25, MoneyTest 5.
+- **Task 3 — `KeyCaseConverter.toCamelCase`:** recursive conversion at every nesting level,
+  including maps inside lists (and lists inside lists); input and nested collections are never
+  mutated; leading/trailing/double underscores are ignored (`_order__id_` → `orderId`);
+  already-camelCase keys are unchanged; two keys converting to the same name throw
+  `IllegalArgumentException` naming both originals. Stated decisions: an underscore-only key
+  converts to `""`, null values are preserved, a null key throws `IllegalArgumentException`.
+  KeyCaseConverterTest: 12 tests (the previously `@Disabled` test enabled, plus 10 new).
+
 ## How the Interview Runs
 
 One task at a time. Open [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md), cover everything below the
