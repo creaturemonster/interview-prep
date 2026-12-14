@@ -6,5 +6,8 @@ server:
   port: 8080
 
 app:
-  # TODO: This is fine for now, we'll move it later...
-  admin-password: SuperSecretPassword123!
+  admin:
+    # The value is a bcrypt hash supplied at runtime through the environment.
+    # The empty default matters: with the variable unset the placeholder resolves
+    # to "" and startup validation rejects it, naming ADMIN_PASSWORD_HASH.
+    password-hash: ${ADMIN_PASSWORD_HASH:}

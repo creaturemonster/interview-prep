@@ -1,3 +1,6 @@
+# Local secrets: a developer's real .env must never be committed.
+.env
+
 target/
 !.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
