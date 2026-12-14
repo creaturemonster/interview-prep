@@ -20,6 +20,7 @@ import java.util.List;
 public class NotificationCenter {
 
     private final List<Notification> notifications = new ArrayList<>();
+    private final java.util.Map<Integer, java.util.Set<Update>> updatesByNotification = new java.util.HashMap<>();
 
     /** Registers a notification for the current window. */
     public void addNotification(Notification notification) {
@@ -41,7 +42,7 @@ public class NotificationCenter {
         List<Integer> result = new ArrayList<>();
         for (Notification notification : notifications) {
             if (notification.getOrderId() == orderId) {
-                result.add(notification.getOrderId());
+                result.add(notification.getNotificationId());
             }
         }
         Collections.sort(result);
@@ -55,7 +56,11 @@ public class NotificationCenter {
      * timestamp is already stored, whether from an earlier batch or earlier in the same batch.
      */
     public int addUpdates(int notificationId, List<Update> updates) {
-        throw new UnsupportedOperationException("part 2");
+        if (getNotification(notificationId) == null) return 0;
+        java.util.Set<Update> stored = updatesByNotification.computeIfAbsent(notificationId, k -> new java.util.HashSet<>());
+        int added = 0;
+        for (Update u : updates) if (stored.add(u)) added++;
+        return added;
     }
 
     /**
@@ -63,6 +68,7 @@ public class NotificationCenter {
      * if there is no such notification.
      */
     public int getUpdateCount(int notificationId) {
-        throw new UnsupportedOperationException("part 2");
+        java.util.Set<Update> stored = updatesByNotification.get(notificationId);
+        return stored == null ? 0 : stored.size();
     }
 }
