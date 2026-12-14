@@ -1,5 +1,14 @@
 package com.amigoscode.dispatch;
 
-/** A rider and their last known location. */
+import java.util.Objects;
+
+/** A rider and their last known location. Ids are the deterministic tie-break, so they must exist. */
 public record Rider(String id, Location location) {
+
+    public Rider {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("rider id must not be blank");
+        }
+        Objects.requireNonNull(location, "location");
+    }
 }
