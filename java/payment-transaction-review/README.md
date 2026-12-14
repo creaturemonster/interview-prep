@@ -114,7 +114,9 @@ Five commits, grouped by layer, each naming the defect numbers it covers.
 - The merchant is taken from the JWT, never from a query parameter or request body, and
   every query is merchant-scoped, so one merchant cannot read or act on another's data.
 - The SQL injection in search is gone (derived query, bound parameters).
-- The H2 console is off, and the JWT secret comes from the JWT_SECRET environment variable.
+- The H2 console is off. The JWT secret comes only from the JWT_SECRET environment
+  variable or external config: there is no in-repo default, startup fails closed when
+  it is missing, and issuer and audience are validated on every token.
 
 ### Card data and money
 - Card numbers are tokenised before storage; CVVs are never stored, logged, returned in a
@@ -146,23 +148,37 @@ Five commits, grouped by layer, each naming the defect numbers it covers.
   filtering), open-in-view is off, the status enum is stored as a STRING, and the schema
   carries real constraints.
 - Constructor injection replaces field injection, a Clock is injected for timestamps, the
-  fee rate is configuration (app.fee), and domain exceptions replace generic ones.
+  fees are configuration (app.fee) with per-merchant, per-currency, and combined
+  merchant-and-currency overrides, and domain exceptions replace generic ones.
 
 ### Tests
-24 tests, all passing: domain state-rule tests, MockMvc integration tests (401 without a
-token, cross-merchant 404, read-only token forbidden from refunds, SQL injection returning
-nothing, idempotency replay and conflict, concurrent double refund, no card data or CVV
-column), settlement listener tests, and a context test. The original skeleton shipped 4
-tests, one of them disabled.
+34 tests, all passing: domain state-rule tests, MockMvc integration tests (401 without a
+token, wrong issuer or audience rejected, cross-merchant 404, read-only token forbidden
+from refunds, SQL injection returning nothing, idempotency replay and conflict,
+concurrent double refund, no card data or CVV column, legacy /create and ?amount=
+refund forms rejected), fee override tests, settlement listener tests, a fail-closed
+JWT configuration test, and a context test. The original skeleton shipped 4 tests, one
+of them disabled.
 
-### Deliberately partial, to keep the official checks working
-- Defect 16: the in-repo JWT default remains because the official check tokens are signed
-  with it; production should set JWT_SECRET and validate against an identity provider.
-- Defect 27: the V2 seed rows remain because the checks read rows 1 to 5; the file is now
-  labelled test fixtures and holds tokens and last fours only.
-- Defect 31: the /create path and ?amount= refund form remain because the checks call
-  them; the REST-shaped alternatives exist alongside.
-- Defect 33: the fee is configuration now, but per-merchant fee overrides are not built.
+### Follow-up pass, Dec 14, 2026: the four partial items are now fixed in full
+An earlier version of this section listed defects 16, 27, 31, and 33 as deliberately
+partial so the official exercise checks would keep working. That constraint was lifted,
+and all four are now completed; the official checks are no longer guaranteed to pass
+against this branch.
+- Defect 16: the in-repo JWT default is gone. The secret comes only from the
+  JWT_SECRET environment variable or external config, startup fails closed when it is
+  missing or blank, and the decoder validates issuer and audience as well as the
+  signature. Tests supply a test-only secret through test properties.
+- Defect 27: the V2 seed rows are out of the production Flyway path. They live in
+  db/devdata and are applied only under the dev profile; production runs db/migration
+  only. Tests seed their own data and use the ids returned, never migration rows.
+- Defect 31: the legacy shapes are removed. Create is POST /api/v1/transactions
+  returning 201 with a JSON body, and refund is POST /{id}/refund with the amount in a
+  validated JSON body. The /create path and the ?amount= form no longer work, and
+  unknown routes return 404 (wrong method 405) instead of 500.
+- Defect 33: fees support overrides. FeeConfig resolves a merchant-and-currency
+  override first, then a per-merchant or per-currency override, then the default
+  app.fee.rate and app.fee.fixed. Tests prove each override level and the default.
 
 Build note: `./gradlew build` remains the canonical build. In the sandbox where this pass
 was made, the Gradle daemon could not run, so the suite was executed through a Maven
