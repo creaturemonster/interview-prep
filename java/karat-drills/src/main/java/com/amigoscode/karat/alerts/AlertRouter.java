@@ -20,6 +20,7 @@ import java.util.Map;
 public class AlertRouter {
 
     private final List<Alert> alerts = new ArrayList<>();
+    private final java.util.Map<Integer, List<DeliveryAttempt>> attemptsByAlert = new java.util.HashMap<>();
 
     /** Registers an alert for the current on-call window. */
     public void addAlert(Alert alert) {
@@ -39,8 +40,8 @@ public class AlertRouter {
     /** Returns whether the given service currently has at least one open alert. */
     public boolean hasOpenAlert(String service) {
         for (Alert alert : alerts) {
-            if (alert.service.equals(service)) {
-                return alert.resolvedAt == null;
+            if (alert.service.equals(service) && alert.resolvedAt == null) {
+                return true;
             }
         }
         return false;
@@ -52,7 +53,9 @@ public class AlertRouter {
      * attempts, and the same responder can be recorded any number of times.
      */
     public boolean recordAttempt(int alertId, DeliveryAttempt attempt) {
-        throw new UnsupportedOperationException("part 2");
+        if (getAlert(alertId) == null) return false;
+        attemptsByAlert.computeIfAbsent(alertId, k -> new ArrayList<>()).add(attempt);
+        return true;
     }
 
     /**
@@ -60,6 +63,8 @@ public class AlertRouter {
      * alerts with at least one attempt appear; alerts with none are omitted.
      */
     public Map<Integer, Integer> getAttemptCounts() {
-        throw new UnsupportedOperationException("part 2");
+        Map<Integer, Integer> result = new java.util.HashMap<>();
+        for (var e : attemptsByAlert.entrySet()) if (!e.getValue().isEmpty()) result.put(e.getKey(), e.getValue().size());
+        return result;
     }
 }
