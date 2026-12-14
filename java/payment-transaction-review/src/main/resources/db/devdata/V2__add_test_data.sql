@@ -1,6 +1,8 @@
--- TEST FIXTURES ONLY. These seed rows exist so local practice and the automated checks have
--- data to read. They must never run against a production database: in a real deployment this
--- file moves out of the Flyway migration path into test fixtures.
+-- DEV FIXTURES ONLY (defect 27, full fix). This file is NOT a production migration: it
+-- lives outside db/migration and is applied only when the dev profile is active
+-- (application-dev.properties adds db/devdata to the Flyway locations). Production runs
+-- db/migration only, so these rows never reach a production database. The automated
+-- tests do not use these rows either; each test seeds its own data.
 INSERT INTO transactions (merchant_id, reference, amount, fee, currency, captured_amount, refunded_amount, settled_amount, status, card_token, card_last_four, card_holder, version, created_at)
 VALUES ('merchant-a', 'order-1001', 49.99, 1.75, 'EUR', 0, 0, 0, 'AUTHORIZED', 'tok_seed_a1', '1111', 'Test Holder One', 0, '2026-11-01 09:15:00'),
        ('merchant-a', 'order-1002', 0.30, 0.31, 'EUR', 0.30, 0, 0, 'CAPTURED', 'tok_seed_a1', '1111', 'Test Holder One', 0, '2026-11-02 10:30:00'),

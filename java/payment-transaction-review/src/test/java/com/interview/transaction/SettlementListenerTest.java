@@ -8,6 +8,8 @@ import com.interview.transaction.domain.TransactionStatus;
 import com.interview.transaction.messaging.SettlementListener;
 import com.interview.transaction.repository.TransactionRepository;
 import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -27,11 +29,37 @@ class SettlementListenerTest {
   @Autowired
   private TransactionRepository transactionRepository;
 
+  // Defect 27 (full fix): tests seed their own rows and use the returned ids.
+  // Nothing here reads the old V2 migration seed rows (ids 1 to 5).
+  private Transaction seedCaptured(String amount) {
+    Transaction t = new Transaction();
+    t.setMerchantId("merchant-a");
+    t.setReference("settle-" + UUID.randomUUID());
+    t.setAmount(new BigDecimal(amount));
+    t.setCurrency("EUR");
+    t.setStatus(TransactionStatus.AUTHORIZED);
+    t.setCreatedAt(Instant.now());
+    t.capture(null);
+    return transactionRepository.save(t);
+  }
+
+  private Transaction seedAuthorised(String amount) {
+    Transaction t = new Transaction();
+    t.setMerchantId("merchant-a");
+    t.setReference("settle-" + UUID.randomUUID());
+    t.setAmount(new BigDecimal(amount));
+    t.setCurrency("EUR");
+    t.setStatus(TransactionStatus.AUTHORIZED);
+    t.setCreatedAt(Instant.now());
+    return transactionRepository.save(t);
+  }
+
   @Test
   void sameMessageTwiceSettlesOnce() {
-    listener.onSettlement("{\"transactionId\": 3, \"amount\": 120.00}");
-    listener.onSettlement("{\"transactionId\": 3, \"amount\": 120.00}");
-    Transaction t = transactionRepository.findById(3L).orElseThrow();
+    Transaction seeded = seedCaptured("120.00");
+    listener.onSettlement("{\"transactionId\": " + seeded.getId() + ", \"amount\": 120.00}");
+    listener.onSettlement("{\"transactionId\": " + seeded.getId() + ", \"amount\": 120.00}");
+    Transaction t = transactionRepository.findById(seeded.getId()).orElseThrow();
     assertThat(t.getSettledAmount()).isEqualByComparingTo(new BigDecimal("120.00"));
     assertThat(t.getStatus()).isEqualTo(TransactionStatus.SETTLED);
   }
@@ -39,15 +67,17 @@ class SettlementListenerTest {
   @Test
   void badMessagesThrow() {
     assertThatThrownBy(() -> listener.onSettlement("not json"));
-    assertThatThrownBy(() -> listener.onSettlement("{\"transactionId\": 3}"));
+    assertThatThrownBy(() -> listener.onSettlement("{\"transactionId\": 999999}"));
     assertThatThrownBy(() -> listener.onSettlement("{\"transactionId\": 999999, \"amount\": 1}"));
   }
 
   @Test
   void voidedTransactionCannotSettle() {
-    Transaction t = transactionRepository.findById(1L).orElseThrow();
-    t.setStatus(TransactionStatus.VOIDED);
+    Transaction t = seedAuthorised("49.99");
+    t.voidIt();
     transactionRepository.save(t);
-    assertThatThrownBy(() -> listener.onSettlement("{\"transactionId\": 1, \"amount\": 49.99}"));
+    long id = t.getId();
+    assertThatThrownBy(() -> listener.onSettlement(
+        "{\"transactionId\": " + id + ", \"amount\": 49.99}"));
   }
 }
