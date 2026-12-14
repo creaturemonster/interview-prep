@@ -136,3 +136,29 @@ curl -X POST http://localhost:8080/api/comments/todo/1 \
 ## Interview Tasks
 
 See [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md) for the full task list organized by level (Junior / Mid / Senior).
+
+## Fix Pass (2026-12-14, branch `fix/todo-api`)
+
+All 14 tasks implemented independently (no solutions branch used):
+
+1. `GET /api/todos/{id}` via `TodoService.getTodoById()` (404 via `ResourceNotFoundException`).
+2. `PUT /api/todos/{id}` updating only title, description, priority, dueDate.
+3. Validation: `spring-boot-starter-validation`, `@NotBlank` title, `@NotNull` priority, `@Valid` on POST/PUT — 400 on missing/blank fields.
+4. Delete-user cascade: `User.todos` and `Todo.comments` use `CascadeType.ALL` + `orphanRemoval`, so `DELETE /api/users/1` succeeds and removes its todos/comments.
+5. `PATCH /api/todos/{id}/complete` — idempotent, sets `completed=true`.
+6. Unit tests: `TodoServiceTest` (Mockito, 7 tests).
+7. Filter/search on `GET /api/todos`: `completed`, `priority`, `userId`, `search` (title, case-insensitive), AND-combined in one JPQL query.
+8. Pagination: `Pageable`/`Page<Todo>` (id order, default size 20 returns all 12).
+9. Global error handling: `@RestControllerAdvice` + `ErrorResponse {status, message, timestamp}`; 404 for not-found, 400 for validation and malformed JSON / invalid enum.
+10. `CommentService` layer; `CommentController` depends only on it (no repository fields), behaviour unchanged.
+11. `Priority` enum (`LOW/MEDIUM/HIGH`) with `@Enumerated(STRING)`; `"BANANA"` is a 400 and nothing is saved.
+12. Integration tests: `TodoControllerIntegrationTest` (MockMvc via `MockMvcBuilders`, 6 tests).
+13. N+1 fix: single JPQL query with `LEFT JOIN FETCH` of user and comments plus an explicit distinct count query — at most 2 Hibernate statements at 12 and at 18 todos.
+14. `GET /api/todos/overdue` and `GET /api/todos/upcoming?days=N` (default 3): incomplete only, null dueDate excluded, literal routes take precedence over `/{id}`.
+
+Verification (offline Maven, JDK 25, `-DargLine="-Djava.net.preferIPv6Addresses=true"`, MockMvc):
+
+- Baseline before changes: `./mvnw test` — 1 test passed.
+- Own tests: `./mvnw test` — 14 tests passed (1 context + 7 unit + 6 integration).
+- Official checks: `./mvnw test -Dcheck=all` — 56 checks passed, 0 failures.
+
