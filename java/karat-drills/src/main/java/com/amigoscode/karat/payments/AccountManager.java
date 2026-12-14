@@ -38,6 +38,8 @@ public class AccountManager {
             if (tx.accountId == accountId) {
                 if (tx.type == TransactionType.CREDIT) {
                     balance += tx.amount;
+                } else if (tx.type == TransactionType.DEBIT) {
+                    balance -= tx.amount;
                 }
             }
         }
@@ -56,6 +58,14 @@ public class AccountManager {
      * </ol>
      */
     public Map<Integer, Double> getAverageTransactionAmountByAccount() {
-        throw new UnsupportedOperationException("part 2");
+        Map<Integer, Double> sums = new HashMap<>();
+        Map<Integer, Integer> counts = new HashMap<>();
+        for (Transaction tx : transactions) {
+            sums.merge(tx.accountId, Math.abs(tx.amount), Double::sum);
+            counts.merge(tx.accountId, 1, Integer::sum);
+        }
+        Map<Integer, Double> result = new HashMap<>();
+        for (var e : sums.entrySet()) result.put(e.getKey(), e.getValue() / counts.get(e.getKey()));
+        return result;
     }
 }
