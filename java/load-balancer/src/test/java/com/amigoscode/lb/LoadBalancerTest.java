@@ -80,4 +80,76 @@ class LoadBalancerTest {
         assertThat(lb.unregister("a")).isTrue();
         assertThat(lb.register("b")).isTrue();
     }
+
+    // ---- Task 3: get (random by default) ----
+
+    @Test
+    void getOnEmptyThrowsNoInstancesException() {
+        LoadBalancer lb = new LoadBalancer(10);
+        assertThatThrownBy(lb::get).isInstanceOf(NoInstancesException.class);
+        assertThat(NoInstancesException.class.getSuperclass()).isEqualTo(RuntimeException.class);
+    }
+
+    @Test
+    void getReturnsOnlyRegisteredAndEventuallyAll() {
+        LoadBalancer lb = new LoadBalancer(10);
+        lb.register("a");
+        lb.register("b");
+        lb.register("c");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < 1_000; i++) {
+            String got = lb.get();
+            assertThat(got).isIn("a", "b", "c");
+            seen.add(got);
+        }
+        assertThat(seen).containsExactlyInAnyOrder("a", "b", "c");
+    }
+
+    @Test
+    void getAfterUnregisteringAllThrows() {
+        LoadBalancer lb = new LoadBalancer(10);
+        lb.register("a");
+        lb.unregister("a");
+        assertThatThrownBy(lb::get).isInstanceOf(NoInstancesException.class);
+    }
+
+    // ---- Task 4: strategy ----
+
+    @Test
+    void nullStrategyThrowsNullPointerException() {
+        assertThatThrownBy(() -> new LoadBalancer(10, null))
+                .isInstanceOf(NullPointerException.class);
+    }
+
+    @Test
+    void roundRobinCyclesInRegistrationOrderAndWraps() {
+        LoadBalancer lb = new LoadBalancer(10, new RoundRobinSelection());
+        lb.register("a");
+        lb.register("b");
+        lb.register("c");
+        assertThat(java.util.List.of(lb.get(), lb.get(), lb.get(), lb.get(), lb.get()))
+                .containsExactly("a", "b", "c", "a", "b");
+    }
+
+    @Test
+    void roundRobinAdaptsWhenAddressLeavesMidCycle() {
+        LoadBalancer lb = new LoadBalancer(10, new RoundRobinSelection());
+        lb.register("a");
+        lb.register("b");
+        lb.register("c");
+        assertThat(lb.get()).isEqualTo("a");
+        lb.unregister("b");
+        assertThat(java.util.List.of(lb.get(), lb.get(), lb.get()))
+                .containsExactly("c", "a", "c");
+    }
+
+    @Test
+    void roundRobinFollowsRegistrationOrderNotHashOrder() {
+        LoadBalancer lb = new LoadBalancer(10, new RoundRobinSelection());
+        lb.register("10.0.0.3");
+        lb.register("10.0.0.1");
+        lb.register("10.0.0.2");
+        assertThat(java.util.List.of(lb.get(), lb.get(), lb.get()))
+                .containsExactly("10.0.0.3", "10.0.0.1", "10.0.0.2");
+    }
 }

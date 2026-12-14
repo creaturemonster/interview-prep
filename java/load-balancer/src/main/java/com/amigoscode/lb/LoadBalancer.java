@@ -1,6 +1,8 @@
 package com.amigoscode.lb;
 
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -17,13 +19,20 @@ import java.util.Set;
 public final class LoadBalancer {
 
     private final int capacity;
+    private final SelectionStrategy strategy;
     private final Set<String> addresses = new LinkedHashSet<>();
 
+    /** Defaults to random selection (story 3). */
     public LoadBalancer(int capacity) {
+        this(capacity, new RandomSelection());
+    }
+
+    public LoadBalancer(int capacity, SelectionStrategy strategy) {
         if (capacity <= 0) {
             throw new IllegalArgumentException("capacity must be positive: " + capacity);
         }
         this.capacity = capacity;
+        this.strategy = Objects.requireNonNull(strategy, "strategy");
     }
 
     public synchronized boolean register(String address) {
@@ -42,7 +51,19 @@ public final class LoadBalancer {
         return addresses.size();
     }
 
-    public String get() {
-        throw new UnsupportedOperationException("story 3");
+    /**
+     * Returns one registered address via the selection strategy.
+     *
+     * <p>The snapshot copy is taken under the lock so the strategy never iterates the
+     * live set (no {@code ConcurrentModificationException}) and sees a consistent,
+     * registration-ordered view; selection itself also runs under the lock, keeping a
+     * balancer-level round-robin sequence strictly ordered.
+     */
+    public synchronized String get() {
+        if (addresses.isEmpty()) {
+            throw new NoInstancesException();
+        }
+        List<String> snapshot = new ArrayList<>(addresses);
+        return strategy.select(snapshot);
     }
 }
