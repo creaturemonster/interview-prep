@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("compute drill: remove this line to begin part 1")
 class ComputeReservationTest {
 
     @Test
@@ -27,7 +26,6 @@ class ComputeReservationTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void addReservation() {
         ReservationManager manager = new ReservationManager();
         manager.addComputePool(new ComputePool(1, "us-east", 100));
@@ -43,7 +41,6 @@ class ComputeReservationTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void reservedCapacityByCustomer() {
         ReservationManager manager = new ReservationManager();
         manager.addComputePool(new ComputePool(1, "us-east", 200));

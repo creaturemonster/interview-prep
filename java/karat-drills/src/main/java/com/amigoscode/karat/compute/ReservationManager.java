@@ -38,7 +38,7 @@ public class ReservationManager {
         ComputePool pool = computePools.get(poolId);
         int usedCapacity = 0;
         for (Reservation reservation : reservations) {
-            if (reservation.poolId == poolId) {
+            if (reservation.poolId == poolId && reservation.status == ReservationStatus.ACTIVE) {
                 usedCapacity += reservation.capacityUnits;
             }
         }
@@ -55,7 +55,9 @@ public class ReservationManager {
      * If either condition is not met the reservation is ignored.
      */
     public void addReservation(Reservation reservation) {
-        throw new UnsupportedOperationException("part 2");
+        if (!computePools.containsKey(reservation.poolId)) return;
+        if (reservation.capacityUnits > getAvailableCapacity(reservation.poolId)) return;
+        reservations.add(reservation);
     }
 
     /**
@@ -68,6 +70,11 @@ public class ReservationManager {
      * </ul>
      */
     public Map<Integer, Integer> getReservedCapacityByCustomer() {
-        throw new UnsupportedOperationException("part 2");
+        Map<Integer, Integer> result = new HashMap<>();
+        for (Reservation r : reservations) {
+            if (r.status == ReservationStatus.ACTIVE) result.merge(r.customerId, r.capacityUnits, Integer::sum);
+        }
+        result.entrySet().removeIf(e -> e.getValue() == 0);
+        return result;
     }
 }
