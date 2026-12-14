@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.within;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("gym drill: remove this line to begin part 1")
 class GymMembershipTest {
 
     @Test
@@ -49,7 +48,6 @@ class GymMembershipTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void averageWorkoutDurations() {
         Membership membership = new Membership();
         membership.addMember(new Member(12, "John Doe", MembershipStatus.SILVER));
@@ -75,7 +73,6 @@ class GymMembershipTest {
     }
 
     @Test
-    @Disabled("part 3: remove this line when part 2 is green")
     void totalMonthlyRevenue() {
         Membership membership = new Membership();
         membership.addMember(new Member(1, "John Doe", MembershipStatus.BRONZE));

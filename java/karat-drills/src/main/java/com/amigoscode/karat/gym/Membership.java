@@ -20,6 +20,7 @@ import java.util.Map;
 public class Membership {
 
     public final List<Member> members = new ArrayList<>();
+    private final Map<Integer, List<Workout>> workoutsByMember = new java.util.HashMap<>();
 
     public void addMember(Member member) {
         members.add(member);
@@ -47,7 +48,7 @@ public class Membership {
                 totalPaidMembers++;
             }
         }
-        double conversionRate = (totalPaidMembers / totalMembers) * 100.0;
+        double conversionRate = totalMembers == 0 ? 0.0 : (totalPaidMembers * 100.0) / totalMembers;
         return new MembershipStatistics(totalMembers, totalPaidMembers, conversionRate);
     }
 
@@ -56,7 +57,10 @@ public class Membership {
      * is ignored.
      */
     public void addWorkout(int memberId, Workout workout) {
-        throw new UnsupportedOperationException("part 2");
+        boolean exists = false;
+        for (Member m : members) if (m.memberId == memberId) { exists = true; break; }
+        if (!exists) return;
+        workoutsByMember.computeIfAbsent(memberId, k -> new ArrayList<>()).add(workout);
     }
 
     /**
@@ -64,7 +68,13 @@ public class Membership {
      * to average.
      */
     public Map<Integer, Double> getAverageWorkoutDurations() {
-        throw new UnsupportedOperationException("part 2");
+        Map<Integer, Double> result = new java.util.HashMap<>();
+        for (var e : workoutsByMember.entrySet()) {
+            if (e.getValue().isEmpty()) continue;
+            double avg = e.getValue().stream().mapToInt(Workout::getDuration).average().orElse(0.0);
+            result.put(e.getKey(), avg);
+        }
+        return result;
     }
 
     /**
@@ -72,6 +82,11 @@ public class Membership {
      * 29.99 a month and GOLD 49.99 a month.
      */
     public long getTotalMonthlyRevenueCents() {
-        throw new UnsupportedOperationException("part 3");
+        long total = 0;
+        for (Member m : members) {
+            if (m.membershipStatus == MembershipStatus.SILVER) total += 2999L;
+            else if (m.membershipStatus == MembershipStatus.GOLD) total += 4999L;
+        }
+        return total;
     }
 }
