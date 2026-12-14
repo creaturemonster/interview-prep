@@ -38,7 +38,7 @@ public class CustomerSyncManager {
     public int countPendingUpdates() {
         int count = 0;
         for (QueuedUpdate update : updates.values()) {
-            if ("PENDING".equals(update.status) || "FAILED".equals(update.status)) {
+            if ("PENDING".equals(update.status) || ("FAILED".equals(update.status) && "RETRYABLE".equals(update.errorType))) {
                 count++;
             }
         }
@@ -59,7 +59,21 @@ public class CustomerSyncManager {
      * created update, or null when any validation fails: the request is then ignored.
      */
     public QueuedUpdate queueUpdate(String customerId, String fieldName, String newValue, int createdAt) {
-        throw new UnsupportedOperationException("part 2");
+        Customer customer = customers.get(customerId);
+        if (customer == null) return null;
+        if (!SUPPORTED_FIELDS.contains(fieldName)) return null;
+        String current = switch (fieldName) {
+            case "name" -> customer.name;
+            case "email" -> customer.email;
+            case "phone" -> customer.phone;
+            case "company" -> customer.company;
+            default -> null;
+        };
+        if (java.util.Objects.equals(current, newValue)) return null;
+        QueuedUpdate update = new QueuedUpdate(nextUpdateId, customerId, fieldName, newValue, createdAt, "PENDING", 0, null);
+        updates.put(nextUpdateId, update);
+        nextUpdateId++;
+        return update;
     }
 
     /**
@@ -68,6 +82,13 @@ public class CustomerSyncManager {
      * updates cancelled, or 0 if the customer does not exist or no matching updates are found.
      */
     public int cancelPendingUpdates(String customerId, String fieldName) {
-        throw new UnsupportedOperationException("part 2");
+        if (!customers.containsKey(customerId)) return 0;
+        int count = 0;
+        for (QueuedUpdate u : updates.values()) {
+            if (u.customerId.equals(customerId) && u.fieldName.equals(fieldName) && "PENDING".equals(u.status)) {
+                u.status = "CANCELLED"; count++;
+            }
+        }
+        return count;
     }
 }

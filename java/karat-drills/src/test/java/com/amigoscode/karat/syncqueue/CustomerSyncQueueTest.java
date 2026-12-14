@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("syncqueue drill: remove this line to begin part 1")
 class CustomerSyncQueueTest {
 
     private static Customer alice() {
@@ -48,7 +47,6 @@ class CustomerSyncQueueTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void queueUpdate() {
         CustomerSyncManager manager = new CustomerSyncManager();
         manager.addCustomer(alice());
@@ -78,7 +76,6 @@ class CustomerSyncQueueTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void cancelPendingUpdates() {
         CustomerSyncManager manager = new CustomerSyncManager();
         manager.addCustomer(alice());
