@@ -43,6 +43,17 @@ expect" at the end of [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md).
 One user story at a time. Open [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md), cover everything
 below the current task, start a timer.
 
+## Fix Pass (2026-12-14, branch fix/order-tracking)
+
+All five tasks implemented independently (no solutions branch read); official checks used only to verify.
+
+- Task 1 — State machine: `OrderState.next/canTransitionTo/canReach/isTerminal` with exactly 5 legal moves; record validation on `OrderEvent`/`OrderDetails` (blank ids / sequence < 1 -> IAE, null state -> NPE, promisedBy before placedAt -> IAE, equal allowed); rejected events change nothing and do not consume sequence. Check 1: 16/16.
+- Task 2 — Duplicates/ordering: duplicate check first, eventIds recorded for applied/stale/rejected; sequence <= current -> `Stale(current)`; gaps accepted via `canReach` (accept-the-latest). Check 2: 11/11.
+- Task 3 — Late orders: strict `now > promisedBy`, terminal orders never late; `lateDeliveriesInLast` uses event `occurredAt` in `(now-window, now]`, null window -> NPE, non-positive -> IAE. Check 3: 8/8.
+- Task 4 — Top restaurants / moving average: each order counted once on creation, eviction by `placedAt` with a min-heap (exactly 1h drops), ties by restaurant id, `k <= 0` -> IAE; moving average over last N (default 100) recorded only on `Applied(DELIVERED)`. Check 4: 12/12.
+- Task 5 — Concurrency: `ConcurrentHashMap.computeIfAbsent` create-once, per-order synchronized handling, self-synchronized `RecentOrders`/`DeliveryTimes` aggregates. Check 5: 3/3.
+- Own tests: 9 in `OrderTrackerTest` (+ test `MutableClock`), all passing; `./mvnw test -Dcheck=all`: 50 check tests passing.
+
 ## Solution
 
 `git checkout solutions/order-tracking` then `./mvnw test`.
