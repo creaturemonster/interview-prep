@@ -48,7 +48,7 @@ public class GameManager {
 
         int wins = 0;
         for (MatchResult m : playerMatches) {
-            if (m.outcome == Outcome.LOSS) {
+            if (m.outcome == Outcome.WIN) {
                 wins++;
             }
         }
@@ -67,7 +67,8 @@ public class GameManager {
      * known player, the match result is ignored.
      */
     public void addMatchResult(MatchResult matchResult) {
-        throw new UnsupportedOperationException("part 2");
+        if (!players.containsKey(matchResult.playerId)) return;
+        matchResults.add(matchResult);
     }
 
     /**
@@ -76,6 +77,15 @@ public class GameManager {
      * the player has no match results at all, returns an empty map.
      */
     public Map<Outcome, Double> getAverageScoreByOutcome(int playerId) {
-        throw new UnsupportedOperationException("part 2");
+        Map<Outcome, Integer> sums = new java.util.EnumMap<>(Outcome.class);
+        Map<Outcome, Integer> counts = new java.util.EnumMap<>(Outcome.class);
+        for (MatchResult m : matchResults) {
+            if (m.playerId != playerId) continue;
+            sums.merge(m.outcome, m.score, Integer::sum);
+            counts.merge(m.outcome, 1, Integer::sum);
+        }
+        Map<Outcome, Double> result = new java.util.EnumMap<>(Outcome.class);
+        for (var e : sums.entrySet()) result.put(e.getKey(), (double) e.getValue() / counts.get(e.getKey()));
+        return result;
     }
 }

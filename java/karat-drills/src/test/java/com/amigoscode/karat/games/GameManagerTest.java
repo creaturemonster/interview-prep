@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.within;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("games drill: remove this line to begin part 1")
 class GameManagerTest {
 
     @Test
@@ -41,7 +40,6 @@ class GameManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testAddMatchResult() {
         GameManager gm = new GameManager();
         gm.addPlayer(new Player(1, "player1"));
@@ -55,7 +53,6 @@ class GameManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetAverageScoreByOutcome() {
         GameManager gm = new GameManager();
         gm.addPlayer(new Player(1, "player1"));
