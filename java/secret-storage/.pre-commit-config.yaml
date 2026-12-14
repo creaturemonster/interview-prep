@@ -1,0 +1,11 @@
+# Pre-commit secret scanning (Task 8). Install once per clone:  pre-commit install
+# The hook is a backstop, not the fix: it can be skipped with --no-verify, which
+# is why the same scan also runs in CI over the full history (see
+# .github/workflows/secret-storage.yml at the repository root) and why GitHub
+# push protection should stay enabled server-side.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.0
+    hooks:
+      - id: gitleaks
+        args: ["--config", "java/secret-storage/.gitleaks.toml"]

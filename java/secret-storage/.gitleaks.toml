@@ -1,0 +1,20 @@
+# Gitleaks configuration for secret-storage (Task 8).
+# The default rules look for recognisable key formats (AWS keys, private keys).
+# A human-chosen password in a config file matches none of them, so this project
+# adds one rule for the shape that actually leaked here: a password assigned a
+# literal value in a YAML/properties file. ${...} placeholders are excluded.
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "password-in-config"
+description = "A password assigned a literal value in a config file"
+regex = '''(?i)password\s*[:=]\s*([^\s$'"\{][^\s'"]{7,})'''
+path = '''\.(ya?ml|properties)$'''
+
+[[rules]]
+id = "admin-password-hash-literal"
+description = "A bcrypt-looking or plaintext literal committed where ADMIN_PASSWORD_HASH should be referenced, not valued"
+regex = '''(?i)password-hash\s*[:=]\s*\$2[aby]\$'''
+path = '''\.(ya?ml|properties)$'''
