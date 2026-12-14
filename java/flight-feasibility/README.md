@@ -171,3 +171,61 @@ they went has not read their own code.
 
 The fastest way to find out whether the design is genuinely extensible is Task 10 — hand them a new
 rule and watch which files they open.
+
+---
+
+## Fix Pass (Dec 14, 2026)
+
+Implemented from scratch against the brief, Tasks 1–13, without reading the solutions branch.
+All 13 tasks are addressed; Tasks 7, 10, 11 and 13 are design tasks with no official checks.
+
+### Design decisions for the brief's ambiguities
+
+| Question | Decision |
+|---|---|
+| Distance exactly at a limit (12,000 / 8,000 / 3,000 km) | **Allowed** — "cannot exceed" means only `distance > limit` violates |
+| Exactly 150 passengers | **12,000 km band** ("150 passengers or fewer") |
+| Exactly 9,000 km | **Not long-distance** — "longer than 9,000 km" is strict |
+| "Between 06:00 and 14:00" | **Inclusive** — 06:00 and 14:00 are allowed |
+| Westbound "before 15:00" | **Strict** — 15:00 itself is too late (deliberately different from the window above) |
+| "Travelling west" | **Shortest way round**: longitude difference normalised into (−180, 180]; westbound iff negative. Tokyo→LA is eastbound, LA→Tokyo westbound, due south on one meridian is not westbound |
+| Timezone of `takeOffTime` | None exists in the brief; treated as a plain local time at departure, compared as `LocalTime` |
+| One violation or all | **All** — every rule runs; one message per broken condition (four at most from the brief's rules) |
+| Infeasible vs bad request | Infeasible = `200` with `feasible:false`; invalid fields = `400` naming every bad field at once; malformed JSON / bad time / wrong type = `400` JSON `ProblemDetail`, no trace; `text/plain` = `415`. No catch-all exception handler |
+| Haversine near antipodes | The `a` term is clamped to [0, 1] so `asin` never returns NaN |
+
+### Structure
+
+- `Coordinates`, `HaversineDistanceCalculator` (R = 6,371 km, hand-written), `Direction`
+  (shortest-way-round west test), `FlightPlan` (validated domain record), `Violation`
+  (stable code + message).
+- `FlightRule` interface; one `@Component` per rule in `flight/rule/`, discovered by Spring into
+  the service's `List<FlightRule>` in `@Order` sequence — the service names no concrete rule and
+  computes the distance once (Task 7). Feedback order is therefore deterministic.
+- Rules: `MaximumRangeRule` (1), `LongDistanceWindowRule` (2), `WestboundRule` (3, two
+  conditions = up to two messages), `NightDepartureRule` (4 — the Task 10 addition: no take-offs
+  in [23:00, 05:00), written with `||` because the window spans midnight; added as one new class
+  with no edits to existing rules or the service).
+- `FlightLimits`: every threshold bound type-safely from `flight.limits` in `application.yml`
+  via `@ConfigurationProperties`, brief values as defaults, `@Validated` so bad config fails at
+  startup (Task 11). Rules also construct with `FlightLimits.defaults()` for Spring-free tests.
+- Task 13: rules emit `Violation(code, message)` with stable codes (`MAX_RANGE_EXCEEDED`, …);
+  the HTTP contract stays `feedback: List<String>` (messages only) so existing clients and the
+  checks are unaffected — surfacing codes later is an additive change, and codes are the seam a
+  `MessageSource` translation would hang off.
+- Task 4: SLF4J `LoggerFactory` logging in the controller; no `System.out` anywhere in `src/main`.
+- Task 8: `spring-boot-starter-validation` added; constraints on `FlightPlanRequest`, `@Valid` on
+  the controller parameter, `ApiExceptionHandler` reports all field errors at once by JSON name.
+
+### Final counts
+
+- Own tests: `./mvnw test` — **60 tests, 60 passed** (unit tests per rule including every
+  boundary above, service test pinning the four-message case and message order, MockMvc endpoint
+  tests for feasibility, validation and bad-input handling, plus the context test).
+- Official checks: `./mvnw test -Dcheck=all` — **62 checks, 62 passed** (Tasks 1, 2, 3, 4, 5, 6,
+  8, 9, 12). Sandbox note: direct Java TCP to `localhost` is blocked in this environment, so the
+  HTTP checks were run with `-DargLine="-Djava.net.preferIPv6Addresses=true"` (IPv6 loopback),
+  the same workaround as the bookstore project; without it the check client is intercepted before
+  it reaches the app. The endpoint behaviour itself is also covered in-memory by MockMvc tests.
+- Baseline before the fix pass: 1 context test passing, endpoint throwing
+  `UnsupportedOperationException` (README example returned 500).
