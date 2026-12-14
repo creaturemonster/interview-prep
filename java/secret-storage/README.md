@@ -36,11 +36,27 @@ Two ways to work through it:
 
 ### Run the Application
 
+The app needs one environment variable: `ADMIN_PASSWORD_HASH`, a **bcrypt hash**
+(not the password itself). Generate a hash for a password you choose:
+
 ```bash
-./mvnw spring-boot:run
+htpasswd -bnBC 12 "" 'choose-a-password' | tr -d ':\n'
 ```
 
-The app starts on **http://localhost:8080** and asks for credentials.
+Then either pass it inline, **single-quoted** (a bcrypt hash is full of `$`;
+double quotes or an unquoted value let the shell expand `$...` and silently
+corrupt it — the app then refuses to start, by design):
+
+```bash
+ADMIN_PASSWORD_HASH='<paste-the-hash>' ./mvnw spring-boot:run
+```
+
+or copy `.env.example` to `.env` (gitignored), put the hash in it unquoted,
+and use the Docker route below: `docker run --env-file` reads values
+literally. Do not `source .env` in a shell; that expands `$` the same way.
+
+The app starts on **http://localhost:8080** and asks for credentials. With no
+hash configured it refuses to start and names `ADMIN_PASSWORD_HASH`.
 
 ### Run Tests
 
@@ -48,21 +64,63 @@ The app starts on **http://localhost:8080** and asks for credentials.
 ./mvnw clean test
 ```
 
+The tests supply their own throwaway hash; no `.env` is needed.
+
 ### Run with Docker
 
 ```bash
 docker build -t secret-storage .
-docker run -p 8080:8080 secret-storage
+docker run --env-file .env -p 8080:8080 secret-storage
 ```
+
+With `docker compose`, escape every `$` in the hash as `$$` if it is written
+inline in the compose file; an `env_file:` entry is read literally and needs
+no escaping.
 
 ### Try the Endpoint
 
 ```bash
-curl -u admin:<password> http://localhost:8080
+curl -u admin:choose-a-password http://localhost:8080
 ```
 
 - **Username:** `admin`
-- **Password:** *(check the source code)*
+- **Password:** the password you chose when generating the hash above — it is
+  not stored anywhere in this repository
+
+## Fix Pass (this branch)
+
+What was wrong and what changed, task by task. Full reasoning, including the
+discussion tasks, is in [`SOLUTION.md`](SOLUTION.md).
+
+- **The problem (Task 1):** the admin password was committed in plaintext in
+  `application.yml`, readable from the source tree, git history, the built jar
+  and the Docker image. **The old value is compromised and must be rotated**;
+  removing it here does not make it safe again.
+- **Task 2:** the credential comes from the `ADMIN_PASSWORD_HASH` environment
+  variable into `app.admin.password-hash`. A `@Validated
+  @ConfigurationProperties` record fails startup, naming the variable, when it
+  is missing. `.env.example` is committed; `.env` is in the project's
+  `.gitignore`; the Docker run command uses `--env-file .env`.
+- **Tasks 3 + 5:** the hand-rolled `Authorization` parsing (500s on malformed
+  Base64, case-sensitive scheme, platform-default charset, auth checked in one
+  controller only) is deleted. Spring Security now authenticates every path
+  (deny by default), over HTTP Basic, `STATELESS` — no session cookie, even
+  on a 401.
+- **Task 4:** real-HTTP tests cover the challenge header, wrong user/password,
+  the documented 200 body, malformed headers, and a correct non-ASCII password
+  in UTF-8 vs Latin-1. They supply their own test hash and need no `.env`.
+- **Task 6:** the environment holds a bcrypt **hash**, never the password; a
+  plaintext value in the hash property fails startup ("must be a bcrypt
+  hash"), and the hash itself does not work as a password.
+- **Task 7:** the Dockerfile uses a pinned Maven image and the wrapper, caches
+  dependencies in their own layer, runs the tests during the build, and runs
+  as a non-root user; `.dockerignore` excludes `.env`, `.git` and `target/`.
+- **Task 8:** gitleaks with a custom `password-in-config` rule (the default
+  rules miss a human-chosen password) runs as a pre-commit hook and in CI over
+  the full history; GitHub push protection is the server-side backstop.
+- **Tasks 9–12:** incident response and rotation, local/CI/production secret
+  design with workload identity for secret zero, the lockout code review, and
+  retiring the shared `admin` account — all in [`SOLUTION.md`](SOLUTION.md).
 
 ## Check Your Work
 
