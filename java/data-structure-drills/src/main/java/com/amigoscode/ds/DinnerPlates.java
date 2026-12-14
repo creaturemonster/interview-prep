@@ -1,34 +1,57 @@
 package com.amigoscode.ds;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalInt;
+import java.util.TreeSet;
 
-/**
- * Task 4 starts here. Dinner Plate Stacks (LeetCode 1172). LeetCode returns -1 for "nothing to
- * pop"; here that is an empty {@link OptionalInt}, because -1 is a valid plate.
- */
+/** Task 4. Dinner Plate Stacks (LeetCode 1172). Empty OptionalInt instead of -1. */
 public final class DinnerPlates {
-
+    private final int capacity;
+    private final List<List<Integer>> stacks = new ArrayList<>();
+    private final TreeSet<Integer> available = new TreeSet<>();
     public DinnerPlates(int capacity) {
-        throw new UnsupportedOperationException("story 4");
+        if (capacity <= 0) throw new IllegalArgumentException("capacity must be positive");
+        this.capacity = capacity;
     }
-
-    /** Pushes onto the leftmost stack that is not full. */
     public void push(int value) {
-        throw new UnsupportedOperationException("story 4");
+        if (available.isEmpty()) {
+            stacks.add(new ArrayList<>());
+            available.add(stacks.size()-1);
+        }
+        int idx = available.first();
+        List<Integer> st = stacks.get(idx);
+        st.add(value);
+        if (st.size() == capacity) available.remove(idx);
     }
-
-    /** Pops from the rightmost stack that is not empty. */
     public OptionalInt pop() {
-        throw new UnsupportedOperationException("story 4");
+        trimRight();
+        if (stacks.isEmpty()) return OptionalInt.empty();
+        return popAtStackInternal(stacks.size()-1);
     }
-
-    /** Pops from stack {@code index}; empty if that stack does not exist or is empty. */
     public OptionalInt popAtStack(int index) {
-        throw new UnsupportedOperationException("story 4");
+        if (index < 0 || index >= stacks.size()) return OptionalInt.empty();
+        if (stacks.get(index).isEmpty()) return OptionalInt.empty();
+        OptionalInt r = popAtStackInternal(index);
+        if (index == stacks.size()-1) trimRight();
+        return r;
     }
-
-    /** Number of stacks currently held, with empty stacks on the right trimmed. For tests. */
+    private OptionalInt popAtStackInternal(int index) {
+        List<Integer> st = stacks.get(index);
+        int v = st.remove(st.size()-1);
+        available.add(index);
+        return OptionalInt.of(v);
+    }
+    private void trimRight() {
+        while (!stacks.isEmpty() && stacks.get(stacks.size()-1).isEmpty()) {
+            int idx = stacks.size()-1;
+            stacks.remove(idx);
+            available.remove(idx);
+        }
+    }
     int stackCount() {
-        throw new UnsupportedOperationException("story 4");
+        int i = stacks.size()-1;
+        while (i >= 0 && stacks.get(i).isEmpty()) i--;
+        return i+1;
     }
 }
