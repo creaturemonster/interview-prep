@@ -42,6 +42,27 @@ failure instead of a build that never ends.
 One user story at a time. Open [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md), cover everything
 below the current task, start a timer.
 
+## Fix Pass (2026-12-14)
+
+All five drills implemented independently in `StringDrills`, with own tests expanded
+in `StringDrillsTest` (the `@Disabled` story-1 test enabled; 8 own tests, all passing).
+Verified with JDK 25 (Java 21 target), `./mvnw test -o`:
+
+- Task 1 `countWords`: single pass, "inside a run" flag + run-has-letter/digit; null/blank = 0,
+  punctuation-only runs are not words. Official checks: **15/15**.
+- Task 2 `findAndReplacePattern`: first-appearance numbering of both strings (bijective by
+  construction), order and duplicates kept, new result list, nulls throw NPE. Checks: **10/10**.
+- Task 3 `couldBeEqual`: two pointers, pending-unknown counters per side cancelled in bulk
+  (no expansion); case-sensitive, count 0 = no unknowns. Checks: **15/15**.
+- Task 4 `isValidAbbreviation`: two pointers, digit runs parsed as one count with early
+  overrun exit (no overflow on 20-digit counts); a run starting with `0` is invalid.
+  Checks: **16/16**.
+- Task 5 `isPalindrome` / `isPalindromeWithStreams`: two-pointer O(1)-space version, and a
+  `chars()`/`IntStream` version with the same answers (O(n) extra; ship two pointers for
+  hot paths / huge inputs, streams for readability). Checks: **23/23**.
+
+Totals: own tests **8/8**, official checks `./mvnw test -Dcheck=all` **79/79**, BUILD SUCCESS.
+
 ## Solution
 
 `git checkout solutions/string-drills` then `./mvnw test`.
