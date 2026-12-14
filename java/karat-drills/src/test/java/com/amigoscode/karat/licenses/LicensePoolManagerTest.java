@@ -13,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("licenses drill: remove this line to begin part 1")
 class LicensePoolManagerTest {
 
     @Test
@@ -79,7 +78,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void checkoutLicense1() {
         // Test that checkoutLicense assigns an available license and sets all of its fields.
         LicensePoolManager manager = new LicensePoolManager();
@@ -96,7 +94,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void checkoutLicense2() {
         // Test checkoutLicense when multiple licenses are available.
         LicensePoolManager manager = new LicensePoolManager();
@@ -110,7 +107,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void checkoutLicense3() {
         // Test that checkoutLicense returns null whenever there is nothing to assign: the user
         // already holds a license, no license is available, or the pool is empty.
@@ -143,7 +139,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void checkoutLicense4() {
         // Test that checkoutLicense skips a lower-id license already IN_USE and held by a
         // different user, assigning the available higher-id license instead.
@@ -167,7 +162,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void returnLicense1() {
         // Test that returnLicense clears an in-use license's fields and makes it available.
         LicensePoolManager manager = new LicensePoolManager();
@@ -184,7 +178,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void returnLicense2() {
         // Test that returnLicense returns false when the user does not hold a license.
         LicensePoolManager manager = new LicensePoolManager();
@@ -196,7 +189,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void returnLicense3() {
         // Test that a license freed by returnLicense can immediately be checked out by another user.
         LicensePoolManager manager = new LicensePoolManager();
@@ -210,7 +202,6 @@ class LicensePoolManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void returnLicense4() {
         // Test returnLicense with an unrelated license present, followed by a checkoutLicense call.
         LicensePoolManager manager = new LicensePoolManager();

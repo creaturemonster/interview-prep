@@ -21,7 +21,7 @@ public class LicensePoolManager {
 
     /** Returns whether the license can be handed out: it is AVAILABLE and nobody is assigned to it. */
     public boolean isLicenseAvailable(License license) {
-        return license.status.equals("AVAILABLE");
+        return license.status.equals("AVAILABLE") && license.assignedUserId == null;
     }
 
     /**
@@ -32,7 +32,19 @@ public class LicensePoolManager {
      * to currentTime. Returns null if no license is available or the user already holds one.
      */
     public Integer checkoutLicense(String userId, Integer currentTime) {
-        throw new UnsupportedOperationException("part 2");
+        for (License l : licenses.values()) {
+            if (userId != null && userId.equals(l.assignedUserId)) return null;
+        }
+        License best = null;
+        for (License l : licenses.values()) {
+            if (isLicenseAvailable(l) && (best == null || l.licenseId < best.licenseId)) best = l;
+        }
+        if (best == null) return null;
+        best.status = "IN_USE";
+        best.assignedUserId = userId;
+        best.checkedOutAt = currentTime;
+        best.lastHeartbeatAt = currentTime;
+        return best.licenseId;
     }
 
     /**
@@ -41,6 +53,15 @@ public class LicensePoolManager {
      * returned and false if the user does not hold one.
      */
     public boolean returnLicense(String userId) {
-        throw new UnsupportedOperationException("part 2");
+        for (License l : licenses.values()) {
+            if (userId != null && userId.equals(l.assignedUserId)) {
+                l.status = "AVAILABLE";
+                l.assignedUserId = null;
+                l.checkedOutAt = null;
+                l.lastHeartbeatAt = null;
+                return true;
+            }
+        }
+        return false;
     }
 }
