@@ -69,7 +69,7 @@ public class DeliveryFeeService {
         // peak
         int h = t.getHour();
         boolean p = false;
-        if (h >= 12 && h <= 14) {
+        if (h >= 12 && h < 14) {
             p = true;
         }
         if (h >= 19 && h < 21) {
@@ -81,7 +81,7 @@ public class DeliveryFeeService {
         }
 
         // free delivery
-        if (b > 30) {
+        if (b >= 30) {
             f = 0;
             System.out.println("free delivery");
         }
@@ -98,7 +98,6 @@ public class DeliveryFeeService {
                 System.out.println("voucher SAVE15, fee now " + f);
             } else if (code.equals("EURO1")) {
                 disc = 1.0;
-                f = f - disc;
                 System.out.println("voucher EURO1, fee now " + f);
             } else {
                 System.out.println("unknown voucher " + code);
@@ -116,7 +115,7 @@ public class DeliveryFeeService {
         }
 
         // round to cents
-        f = Math.floor(f * 100) / 100;
+        f = Math.round(f * 100) / 100.0;
 
         System.out.println("final fee " + f);
         return f;
