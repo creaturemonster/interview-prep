@@ -42,6 +42,20 @@ The interviewer picks two tasks. Open [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md)
 everything except the current task, start a timer. Say the approach and its complexity before
 you write code, then drive it with tests.
 
+## Fix Pass (2026-12-14, branch fix/data-structure-drills)
+
+All four drills implemented independently (no solutions branch read), with own tests expanded and all `@Disabled` markers removed. Build used local Maven offline (`mvn test -o`) with JDK 25 building Java 21 targets because `./mvnw` wrapper download stalls in this VM; commands are otherwise equivalent to the documented `./mvnw test`.
+
+Baseline (skeleton): 5 tests run, 1 passed, 4 skipped, BUILD SUCCESS — all main methods threw `UnsupportedOperationException`.
+
+Final:
+- Task 1 Multiplier: shift-and-add on `long` magnitudes, overflow `ArithmeticException("integer overflow")`. Own tests 5/5; official checks 26/26.
+- Task 2 OrderedSet: `LinkedHashSet` backing, duplicate push no-op, unmodifiable detached snapshots, intersect in this-set order. Own tests 7/7; official checks 16/16.
+- Task 3 LruCache: `HashMap` + own doubly linked list with sentinels, all public operations synchronized for the thread-safety stretch. Own tests 4/4; official checks 10/10 (including `Stretch_ThreadSafety`).
+- Task 4 DinnerPlates: list of stacks + `TreeSet` of non-full indices, right-end trimming. Own tests 5/5; official checks 12/12.
+
+Totals: own tests `./mvnw test` 21/21 passed; official checks `./mvnw test -Dcheck=all` 64/64 passed. Each individual `-Dcheck=<folder>` run also passed.
+
 ## Solution
 
 `git checkout solutions/data-structure-drills` then `./mvnw test`.
