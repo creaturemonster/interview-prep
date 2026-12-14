@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.within;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("bank drill: remove this line to begin part 1")
 class BankImportTest {
 
     @Test
@@ -58,7 +57,6 @@ class BankImportTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void addTransaction() {
         ImportSystem system = new ImportSystem();
         assertThat(system.balances).isEmpty();
@@ -101,7 +99,6 @@ class BankImportTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void typeSummary() {
         ImportSystem system = new ImportSystem();
         // A mix of transactions across two accounts covering all five types.

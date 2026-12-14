@@ -39,6 +39,13 @@ public class ImportSystem {
      */
     public void addTransaction(Transaction transaction) {
         transactions.add(transaction);
+        double current = balances.getOrDefault(transaction.accountId, 0.0);
+        if (transaction.transactionType == TransactionType.DEPOSIT || transaction.transactionType == TransactionType.INTEREST) {
+            current += transaction.amount;
+        } else {
+            current -= transaction.amount;
+        }
+        balances.put(transaction.accountId, current);
     }
 
     /**
@@ -56,11 +63,11 @@ public class ImportSystem {
             }
             transactionCount++;
             if (t.transactionType == TransactionType.DEPOSIT
-                    || t.transactionType == TransactionType.INTEREST
-                    || t.transactionType == TransactionType.TRANSFER) {
+                    || t.transactionType == TransactionType.INTEREST) {
                 totalCredits += t.amount;
             } else if (t.transactionType == TransactionType.WITHDRAWAL
-                    || t.transactionType == TransactionType.FEE) {
+                    || t.transactionType == TransactionType.FEE
+                    || t.transactionType == TransactionType.TRANSFER) {
                 totalDebits += t.amount;
             }
         }
@@ -81,6 +88,14 @@ public class ImportSystem {
      * transaction are included; types with none are omitted.
      */
     public Map<String, Map<String, Object>> getTypeSummary() {
-        throw new UnsupportedOperationException("part 2");
+        Map<String, Map<String, Object>> result = new HashMap<>();
+        for (Transaction t : transactions) {
+            Map<String, Object> inner = result.computeIfAbsent(t.transactionType.name(), k -> {
+                Map<String, Object> m = new HashMap<>(); m.put("count", 0); m.put("total_amount", 0.0); return m;
+            });
+            inner.put("count", (Integer) inner.get("count") + 1);
+            inner.put("total_amount", (Double) inner.get("total_amount") + t.amount);
+        }
+        return result;
     }
 }
