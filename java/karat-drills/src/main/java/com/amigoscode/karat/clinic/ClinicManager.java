@@ -22,6 +22,7 @@ public class ClinicManager {
 
     public final Map<Integer, Doctor> doctors = new HashMap<>();
     public final List<Appointment> appointments = new ArrayList<>();
+    private final List<PatientVisit> visits = new ArrayList<>();
 
     public void addDoctor(Doctor doctor) {
         doctors.put(doctor.doctorId, doctor);
@@ -45,7 +46,7 @@ public class ClinicManager {
         }
         int noShows = 0;
         for (Appointment a : appointments) {
-            if (a.status != AppointmentStatus.COMPLETED) {
+            if (a.status == AppointmentStatus.NO_SHOW) {
                 noShows++;
             }
         }
@@ -63,7 +64,8 @@ public class ClinicManager {
      * manager, the visit is ignored.
      */
     public void addPatientVisit(PatientVisit visit) {
-        throw new UnsupportedOperationException("part 2");
+        if (!doctors.containsKey(visit.doctorId)) return;
+        visits.add(visit);
     }
 
     /**
@@ -76,6 +78,15 @@ public class ClinicManager {
      * </ol>
      */
     public Map<VisitType, Double> getAverageVisitDurationByType(int doctorId) {
-        throw new UnsupportedOperationException("part 2");
+        Map<VisitType, Integer> sums = new java.util.EnumMap<>(VisitType.class);
+        Map<VisitType, Integer> counts = new java.util.EnumMap<>(VisitType.class);
+        for (PatientVisit v : visits) {
+            if (v.doctorId != doctorId) continue;
+            sums.merge(v.visitType, v.durationMinutes, Integer::sum);
+            counts.merge(v.visitType, 1, Integer::sum);
+        }
+        Map<VisitType, Double> result = new java.util.EnumMap<>(VisitType.class);
+        for (var e : sums.entrySet()) result.put(e.getKey(), (double) e.getValue() / counts.get(e.getKey()));
+        return result;
     }
 }

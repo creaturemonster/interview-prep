@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.within;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("clinic drill: remove this line to begin part 1")
 class ClinicManagerTest {
 
     @Test
@@ -32,7 +31,6 @@ class ClinicManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void addPatientVisit() {
         ClinicManager cm = new ClinicManager();
         cm.addDoctor(new Doctor(1, "dr_smith"));
@@ -58,7 +56,6 @@ class ClinicManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void averageVisitDurationByType() {
         ClinicManager cm = new ClinicManager();
         cm.addDoctor(new Doctor(1, "dr_smith"));
