@@ -39,6 +39,7 @@ public class StockLedger {
             return;
         }
         InventoryRecord record = inventoryRecords.get(key);
+        if (update.updatedAt < record.updatedAt) return;
         record.onHandQuantity = update.onHandQuantity;
         record.reservedQuantity = update.reservedQuantity;
         record.updatedAt = update.updatedAt;
@@ -60,7 +61,9 @@ public class StockLedger {
      * update refers to an unknown SKU and warehouse pair, returns null instead of a number.
      */
     public Integer previewUpdate(InventoryUpdate update) {
-        throw new UnsupportedOperationException("part 2");
+        String key = recordKey(update.sku, update.warehouseId);
+        if (!inventoryRecords.containsKey(key)) return null;
+        return update.onHandQuantity - inventoryRecords.get(key).onHandQuantity;
     }
 
     /**
@@ -68,6 +71,10 @@ public class StockLedger {
      * warehouses. A SKU whose records have no available stock still appears, with 0.
      */
     public Map<String, Integer> getAvailableStockBySku() {
-        throw new UnsupportedOperationException("part 2");
+        Map<String, Integer> result = new HashMap<>();
+        for (InventoryRecord r : inventoryRecords.values()) {
+            result.merge(r.sku, Math.max(r.onHandQuantity - r.reservedQuantity, 0), Integer::sum);
+        }
+        return result;
     }
 }

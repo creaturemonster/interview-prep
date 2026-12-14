@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("stockledger drill: remove this line to begin part 1")
 class StockLedgerTest {
 
     @Test
@@ -69,7 +68,6 @@ class StockLedgerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testPreviewUpdate1() {
         // The impact reflects the on-hand quantity change without modifying the record, in both
         // directions.
@@ -88,7 +86,6 @@ class StockLedgerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testPreviewUpdate2() {
         // A zero-impact update returns 0, and an unknown SKU and warehouse pair returns null.
         StockLedger ledger = new StockLedger();
@@ -102,7 +99,6 @@ class StockLedgerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetAvailableStockBySku1() {
         // Available stock is summed across all warehouses for the same SKU, grouped by SKU.
         StockLedger ledger = new StockLedger();
@@ -118,7 +114,6 @@ class StockLedgerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetAvailableStockBySku2() {
         // A record with reserved quantity exceeding on-hand quantity contributes zero, not a
         // negative amount.
@@ -133,7 +128,6 @@ class StockLedgerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetAvailableStockBySku3() {
         // An empty ledger returns an empty result, and a SKU whose only record has zero available
         // stock still appears with a value of 0.
