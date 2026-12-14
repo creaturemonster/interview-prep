@@ -5,6 +5,7 @@ import com.interview.transaction.domain.AuditLog;
 import com.interview.transaction.domain.Refund;
 import com.interview.transaction.domain.Transaction;
 import com.interview.transaction.domain.TransactionStatus;
+import com.interview.transaction.config.FeeConfig;
 import com.interview.transaction.messaging.TransactionEventPublisher;
 import com.interview.transaction.repository.AuditLogRepository;
 import com.interview.transaction.repository.RefundRepository;
@@ -21,7 +22,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -37,23 +37,20 @@ public class TransactionService {
   private final AuditLogRepository auditLogRepository;
   private final TransactionEventPublisher eventPublisher;
   private final Clock clock;
-  private final BigDecimal feeRate;
-  private final BigDecimal fixedFee;
+  private final FeeConfig feeConfig;
 
   public TransactionService(TransactionRepository transactionRepository,
       RefundRepository refundRepository,
       AuditLogRepository auditLogRepository,
       TransactionEventPublisher eventPublisher,
       Clock clock,
-      @Value("${app.fee.rate:0.029}") BigDecimal feeRate,
-      @Value("${app.fee.fixed:0.30}") BigDecimal fixedFee) {
+      FeeConfig feeConfig) {
     this.transactionRepository = transactionRepository;
     this.refundRepository = refundRepository;
     this.auditLogRepository = auditLogRepository;
     this.eventPublisher = eventPublisher;
     this.clock = clock;
-    this.feeRate = feeRate;
-    this.fixedFee = fixedFee;
+    this.feeConfig = feeConfig;
   }
 
   @Transactional
@@ -66,7 +63,9 @@ public class TransactionService {
           transaction.setReference(request.reference());
           transaction.setAmount(request.amount());
           transaction.setCurrency(request.currency());
-          transaction.setFee(request.amount().multiply(feeRate).add(fixedFee)
+          // Defect 33 (full fix): the fee resolves through FeeConfig, so a
+          // per-merchant or per-currency override applies when one is configured.
+          transaction.setFee(feeConfig.feeFor(merchantId, request.currency(), request.amount())
               .setScale(2, RoundingMode.HALF_UP));
           transaction.setStatus(TransactionStatus.AUTHORIZED);
           // The CVV is used for the authorisation call only and is never stored.
