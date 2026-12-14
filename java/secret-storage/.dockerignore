@@ -1,0 +1,13 @@
+# Never send secrets or VCS state to the builder: .git holds the repository's
+# history (including the rotated-out credential), .env holds the local hash.
+.env
+.git
+.gitignore
+
+# Build output is rebuilt inside the image.
+target/
+
+# Local/editor noise
+.idea/
+*.iml
+.DS_Store
