@@ -55,10 +55,10 @@ public class MusicLibrary {
             }
         }
 
-        int totalPlays = completedEvents.size();
+        int totalPlays = userEvents.size();
 
         Set<Integer> uniqueSongs = new HashSet<>();
-        for (PlayEvent e : completedEvents) {
+        for (PlayEvent e : userEvents) {
             uniqueSongs.add(e.songId);
         }
 
@@ -79,7 +79,16 @@ public class MusicLibrary {
      * there are no play events.
      */
     public Song getMostPlayedSong() {
-        throw new UnsupportedOperationException("part 2");
+        if (playEvents.isEmpty()) return null;
+        Map<Integer, Integer> counts = new HashMap<>();
+        for (PlayEvent e : playEvents) counts.merge(e.songId, 1, Integer::sum);
+        int bestId = -1; int bestCount = -1;
+        for (var e : counts.entrySet()) {
+            if (e.getValue() > bestCount || (e.getValue() == bestCount && e.getKey() < bestId)) {
+                bestCount = e.getValue(); bestId = e.getKey();
+            }
+        }
+        return songs.get(bestId);
     }
 
     /**
@@ -87,7 +96,9 @@ public class MusicLibrary {
      * completed and skipped plays included. Returns 0.0 if the user has no play events.
      */
     public double getAverageListenTime(int userId) {
-        throw new UnsupportedOperationException("part 2");
+        long sum = 0; int count = 0;
+        for (PlayEvent e : playEvents) if (e.userId == userId) { sum += e.listenedSeconds; count++; }
+        return count == 0 ? 0.0 : (double) sum / count;
     }
 
     /**
@@ -96,6 +107,15 @@ public class MusicLibrary {
      * are no play events.
      */
     public int getMostActiveListener() {
-        throw new UnsupportedOperationException("part 2");
+        if (playEvents.isEmpty()) return -1;
+        Map<Integer, Integer> counts = new HashMap<>();
+        for (PlayEvent e : playEvents) counts.merge(e.userId, 1, Integer::sum);
+        int bestId = Integer.MAX_VALUE; int bestCount = -1;
+        for (var e : counts.entrySet()) {
+            if (e.getValue() > bestCount || (e.getValue() == bestCount && e.getKey() < bestId)) {
+                bestCount = e.getValue(); bestId = e.getKey();
+            }
+        }
+        return bestId;
     }
 }
