@@ -4,3 +4,18 @@ spring:
 
 server:
   port: 8080
+
+# Task 11: every threshold from the brief, bound to FlightLimits. These are the brief's own
+# values; operations can change a limit here with no code change (a restart still applies).
+flight:
+  limits:
+    passenger-band-threshold: 150
+    max-range-low-band-km: 12000
+    max-range-high-band-km: 8000
+    long-distance-threshold-km: 9000
+    long-distance-window-start: "06:00"
+    long-distance-window-end: "14:00"
+    westbound-latest-take-off: "15:00"
+    westbound-max-distance-km: 3000
+    night-window-start: "23:00"
+    night-window-end: "05:00"
