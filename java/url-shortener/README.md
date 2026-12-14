@@ -45,3 +45,47 @@ below the current task, start a timer.
 `git checkout solutions/url-shortener` then `./mvnw test`.
 
 Reset to the skeleton: `git checkout main -- java/url-shortener`.
+
+## Fix Pass (2026-12-14, branch `fix/url-shortener`)
+
+Implemented the skeleton fully, independently of the solutions branch.
+Baseline before changes: `./mvnw test` ran 2 tests, 1 skipped (the
+`@Disabled` story-1 test); `shorten`/`expand` threw
+`UnsupportedOperationException`.
+
+- **Task 1 — Shorten and Expand:** `UrlShortener` stores codes in two
+  concurrent maps. Input is trimmed, then validated as an absolute
+  `http`/`https` URL (scheme case-insensitive) with a host via
+  `java.net.URI`; null, blank, schemeless, wrong-scheme and hostless
+  input throws `IllegalArgumentException`. `expand` returns
+  `Optional.empty()` for unknown codes and for `null`, and returns the
+  trimmed URL exactly as supplied otherwise.
+- **Task 2 — Idempotent:** shortening consults the URL→code map first
+  (atomically, see Task 4), so the same URL — with or without surrounding
+  whitespace — always returns the same code.
+- **Task 3 — Pluggable Code Generation:** new `CodeGenerator` interface
+  (`String next()`, lambdas work), `Base62CounterGenerator` (atomic
+  counter; `encode` uses alphabet `0-9a-zA-Z`, so `0`→`0`, `61`→`Z`,
+  `62`→`10`, `100`→`1C`, `62^7-1`→`ZZZZZZZ`; negative start rejected)
+  and `RandomCodeGenerator` (8-char default; each char
+  `random.nextInt(62)`; length < 1 rejected). The shortener uses the
+  generator's code as-is, claims it with `putIfAbsent` on the reverse
+  map, and retries on collision — bounded at 100 attempts, then throws
+  `IllegalStateException` with a message containing `no free code`.
+  A taken code is never overwritten; its first owner keeps it.
+- **Task 4 — Many Threads:** `shorten` is
+  `codeByUrl.computeIfAbsent(url, ...)`, so 20 threads shortening the
+  same URL trigger exactly one generator call and one code, and the
+  reverse map is claimed inside the same mapping function so it can
+  never lag. Different URLs racing for the same candidate code resolve
+  through `putIfAbsent` + retry, never sharing a code.
+
+Final counts (JDK 25 building the Java 21 target, `./mvnw -o test`):
+
+- Own tests: **34 run, 0 failures, 0 skipped** (30 in `UrlShortenerTest`
+  across stories 1–3, 4 in `UrlShortenerConcurrencyTest`).
+- Official checks, run per task and combined: Task 1 = 13/13,
+  Task 2 = 2/2, Task 3 = 8/8, Task 4 = 3/3;
+  `./mvnw test -Dcheck=all` = **26 run, 0 failures**.
+- Task 4 checks re-run twice more and the own concurrency tests
+  re-run once more: all green, no flakiness observed.
