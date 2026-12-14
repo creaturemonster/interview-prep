@@ -142,3 +142,63 @@ See [`INTERVIEW_TASKS.md`](INTERVIEW_TASKS.md) for the full task list organized 
 - Encourage candidates to **talk through what they see** before coding
 - If a change would take too long, a **TODO comment** is sufficient
 - Focus on **thought process and prioritization** as much as implementation
+
+## Fix Pass (2026-12-14, branch `fix/delivery-food-system`)
+
+All 12 interview tasks were implemented in a layered refactor. The app is now
+organised as `controller` / `service` / `repository` / `dto` / `event` /
+`domain` packages under `com.foodtakeway`, with `OrderService` and
+`OrderEventPublisher` interfaces and constructor injection throughout (T11).
+
+- **T1** `domain/Order`: all fields private (Lombok `@Data`), `@Id` on `orderId`.
+- **T2** SLF4J via `@Slf4j` in controller, service, publisher and listener; no
+  `System.out` left in `com.foodtakeway`.
+- **T3** `OrderRequest` carries `@NotBlank userEmail` and `@NotNull @Positive
+  amount`; `spring-boot-starter-validation` was added and a
+  `@RestControllerAdvice` returns `400` with a body naming each invalid field
+  (`userEmail`, `amount`). Malformed JSON also returns `400`.
+- **T4** `POST /order` returns `201` with JSON `{orderId, amount, status}`;
+  `GET /order/hello` is removed.
+- **T5** `OrderRequest` is a public top-level class in its own file in
+  `com.foodtakeway.dto`, with private fields and getters; `OrderResponse` sits
+  next to it.
+- **T6** `OrderRepository extends MongoRepository<Order, String>` replaces the
+  in-memory list; `GET /order/{orderId}` returns the same JSON as the POST, or
+  `404` for an unknown id.
+- **T7** Order ids are `"ORD-" + UUID.randomUUID()`; no `Random` anywhere.
+- **T8** `DiscountService` holds the rule, configured by
+  `order.discount.threshold` (100) and `order.discount.percentage` (10) in
+  `application.yaml`: 150 -> 135, 100.5 -> 90.45, 100 and 40 unchanged.
+- **T9** Own tests: `DiscountServiceTest` (4), `OrderServiceImplTest` (5,
+  Mockito-mocked repository/publisher) and `OrderRequestValidationTest` (3).
+- **T10/T12** Placing an order only saves it (status `PLACED`) and publishes an
+  `OrderPlacedEvent` JSON object to Kafka topic `order-placed`, so the POST
+  returns immediately. `OrderProcessingListener` consumes the event, applies
+  the discount, runs the long-running step, saves the order as `PROCESSED`
+  and publishes an `OrderProcessedEvent` JSON object to `order-processed`.
+  Processing is idempotent: an already-processed order is skipped.
+  Failure handling (discussed, not implemented): a production version would
+  add consumer retries with backoff and a dead-letter topic for poison
+  events, plus an outbox so the MongoDB save and the placed event cannot
+  diverge.
+
+### Verification
+
+- Baseline on `main`: `./mvnw test` equivalent — 1 test (`contextLoads`)
+  passed.
+- After the fix pass: full test suite — **13 tests run, 0 failures**
+  (12 new unit tests + `contextLoads`).
+- Official checks (`./mvnw test -Dcheck=N`): **Task 2 passed (2/2)** — it is
+  source-only. The other checks start the app against a Testcontainers
+  MongoDB and **could not run in this environment**: this machine has no
+  Docker (`docker: command not found`; Testcontainers reports "Could not
+  find a valid Docker environment", `/var/run/docker.sock` missing — Task 1
+  attempted, 4 errors, all from the missing Docker environment, before any
+  assertion ran). They remain the first thing to run where Docker is
+  available.
+- Build notes: tests were run with JDK 21 (the project's target; the Boot
+  3.4.1 Lombok does not run on JDK 25) and system Maven 3.9.11 (the wrapper's
+  Maven 3.9.6 download is blocked here), with dependencies seeded into the
+  local repository by curl because Java HTTP through the egress proxy fails.
+  Surefire gets `-Djdk.attach.allowAttachSelf=true` so Mockito/Byte Buddy can
+  self-attach on JDK 21+.
