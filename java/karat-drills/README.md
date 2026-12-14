@@ -65,3 +65,31 @@ Reset to the skeleton: `git checkout main -- java/karat-drills`.
 | `snippets` | Five separate ones: a null `Boolean`, a leaked `Date`, an in-place sort, a mutated `HashSet` key, `Optional.get()` |
 
 </details>
+
+## Fix Pass (2026-12-14, branch `fix/karat-drills`)
+
+All 19 drills solved independently from the Javadoc/test specs (no solutions branch read). Every `@Disabled` annotation removed (19 class-level + 49 method-level = 68). Final verification: `mvn -o test` — **Tests run: 92, Failures: 0, Errors: 0, Skipped: 0 — BUILD SUCCESS** (JDK 25, release 21). Baseline on `main` was 92 run / 92 skipped.
+
+| Drill | Tests | Fix summary |
+|---|---|---|
+| access | 6 | Rank comparison in `isAuthorized`; sorted `getUserIdsAtOrAbove`; `getCountByLevel` omits empty levels |
+| gym | 4 | Double conversion rate (0-member guard); workouts per member, unknown ignored, averages omit no-workout members; revenue SILVER 2999 / GOLD 4999 cents |
+| payments | 3 | `getBalance` subtracts DEBIT; per-account average of absolute amounts, no-tx accounts omitted |
+| games | 3 | Wins count WIN; `addMatchResult` ignores unknown players; average score by outcome, present outcomes only |
+| clinic | 3 | No-show counts `NO_SHOW` only; visits stored, unknown doctor ignored; average duration by type |
+| equipment | 7 | Cancelled reservations no longer block; `cancelReservation` boolean fixed; sorted active ids; minutes by status with both keys always present |
+| stocks | 3 | Empty collection returns -1 / -1 / -1.0; biggest change on date-sorted copy, max absolute, first tie wins, null if <2 |
+| music | 4 | Totals/unique over all plays, rate over completed; most-played (tie smallest id), average listen time, most active listener (tie smaller id, -1 empty) |
+| notifications | 4 | Returns notification ids; updates deduped via `Set<Update>` per notification, counts new only |
+| alerts | 4 | `hasOpenAlert` scans all alerts of the service; attempts recorded (incl. resolved), counts omit unattempted |
+| licenses | 12 | Availability requires AVAILABLE + no assigned user (empty string counts as assigned); checkout lowest available id, one per user; return clears all fields |
+| compute | 3 | Only ACTIVE consumes capacity; `addReservation` gated on pool + available capacity; reserved-by-customer omits zero totals |
+| stockledger | 8 | Stale updates (`updatedAt` < record) ignored, equal applied; preview is non-mutating Integer diff / null; available by SKU floored at 0, zero SKUs present |
+| fooddelivery | 4 | OUT_FOR_DELIVERY is active; deliveries per order, averages per restaurant; fees: ceil km, base 2+1/km, >=50 free, >=30 half (unrounded) |
+| crm | 4 | Case-insensitive email search; validation sorted failing fields / null unknown; city summary lowercased+trimmed, blank under "" |
+| bank | 4 | TRANSFER is a debit; `balances` running map updated on add; type summary with Integer count / Double total, present types only |
+| syncqueue | 4 | Pending = PENDING + retryable FAILED only; `queueUpdate` validates without consuming ids; cancel touches PENDING only |
+| devices | 7 | Transition table enforced in `updateDeviceStatus`; register only supported/new/REGISTERED; maintenance due = ACTIVE + day <= current, sorted |
+| snippets | 5 | `Boolean.TRUE.equals`; defensive Date copy in/out; non-mutating lambda sort; remove-mutate-add on rename; `orElseThrow(ProductNotFoundException)` |
+
+There is no `checks/` harness for this project; the provided JUnit suite with all `@Disabled` removed is the official check.
