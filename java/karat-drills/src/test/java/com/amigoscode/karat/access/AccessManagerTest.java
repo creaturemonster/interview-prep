@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("access drill: remove this line to begin part 1")
 class AccessManagerTest {
 
     @Test
@@ -46,7 +45,6 @@ class AccessManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void userIdsAtOrAboveAreSortedAndIncludeTheLevelItself() {
         AccessManager manager = new AccessManager();
         manager.addUser(new User(5, "Ada Admin", AccessLevel.ADMIN));
@@ -60,7 +58,6 @@ class AccessManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void userIdsAtOrAboveIsEmptyWhenNobodyQualifies() {
         AccessManager manager = new AccessManager();
         assertThat(manager.getUserIdsAtOrAbove(AccessLevel.VISITOR)).isEmpty();
@@ -71,7 +68,6 @@ class AccessManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void countByLevelCountsEachLevelSeparately() {
         AccessManager manager = new AccessManager();
         manager.addUser(new User(1, "Vera Visitor", AccessLevel.VISITOR));
@@ -89,7 +85,6 @@ class AccessManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void countByLevelOmitsLevelsWithNoUsers() {
         AccessManager manager = new AccessManager();
         assertThat(manager.getCountByLevel()).isEmpty();

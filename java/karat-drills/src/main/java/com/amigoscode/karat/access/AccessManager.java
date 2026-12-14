@@ -40,7 +40,7 @@ public class AccessManager {
     public boolean isAuthorized(int userId, AccessLevel requiredLevel) {
         for (User user : users) {
             if (user.userId == userId) {
-                return user.accessLevel == requiredLevel;
+                return user.accessLevel.getRank() >= requiredLevel.getRank();
             }
         }
         return false;
@@ -51,7 +51,12 @@ public class AccessManager {
      * ascending order. Empty when nobody qualifies.
      */
     public List<Integer> getUserIdsAtOrAbove(AccessLevel level) {
-        throw new UnsupportedOperationException("part 2");
+        List<Integer> result = new ArrayList<>();
+        for (User user : users) {
+            if (user.accessLevel.getRank() >= level.getRank()) result.add(user.userId);
+        }
+        result.sort(Integer::compareTo);
+        return result;
     }
 
     /**
@@ -59,6 +64,8 @@ public class AccessManager {
      * with at least one user appear; levels with none are omitted.
      */
     public Map<AccessLevel, Integer> getCountByLevel() {
-        throw new UnsupportedOperationException("part 2");
+        Map<AccessLevel, Integer> result = new java.util.EnumMap<>(AccessLevel.class);
+        for (User user : users) result.merge(user.accessLevel, 1, Integer::sum);
+        return result;
     }
 }
