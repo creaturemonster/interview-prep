@@ -42,7 +42,7 @@ public class FacilityManager {
 
     private boolean isAvailable(int equipmentId, int startTime, int endTime) {
         for (Reservation res : reservations) {
-            if (res.getEquipmentId() == equipmentId) {
+            if (res.getEquipmentId() == equipmentId && res.getStatus() == ReservationStatus.ACTIVE) {
                 if (startTime < res.getEndTime() && endTime > res.getStartTime()) {
                     return false;
                 }
@@ -56,10 +56,10 @@ public class FacilityManager {
         for (Reservation res : reservations) {
             if (res.getReservationId() == reservationId) {
                 res.setStatus(ReservationStatus.CANCELLED);
-                return false;
+                return true;
             }
         }
-        return true;
+        return false;
     }
 
     /**
@@ -67,7 +67,10 @@ public class FacilityManager {
      * are no active reservations, returns an empty list.
      */
     public List<Integer> getActiveReservationIds() {
-        throw new UnsupportedOperationException("part 2");
+        List<Integer> result = new ArrayList<>();
+        for (Reservation r : reservations) if (r.getStatus() == ReservationStatus.ACTIVE) result.add(r.getReservationId());
+        java.util.Collections.sort(result);
+        return result;
     }
 
     /**
@@ -76,6 +79,10 @@ public class FacilityManager {
      * reservations. Both keys are always present, even if the total is 0.
      */
     public Map<String, Integer> getTotalMinutesByStatus() {
-        throw new UnsupportedOperationException("part 2");
+        Map<String, Integer> result = new java.util.HashMap<>();
+        result.put("ACTIVE", 0);
+        result.put("CANCELLED", 0);
+        for (Reservation r : reservations) result.merge(r.getStatus().name(), r.getDuration(), Integer::sum);
+        return result;
     }
 }

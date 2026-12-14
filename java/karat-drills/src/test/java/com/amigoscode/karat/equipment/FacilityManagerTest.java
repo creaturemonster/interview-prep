@@ -11,7 +11,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. Two tests fail on purpose: that is part 1.
  */
-@Disabled("equipment drill: remove this line to begin part 1")
 class FacilityManagerTest {
 
     @Test
@@ -81,7 +80,6 @@ class FacilityManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetActiveReservationIds() {
         FacilityManager manager = new FacilityManager();
 
@@ -104,7 +102,6 @@ class FacilityManagerTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void testGetTotalMinutesByStatus() {
         FacilityManager manager = new FacilityManager();
 
