@@ -22,11 +22,11 @@ public class SecurityConfig {
   public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
     http
         .csrf(csrf -> csrf.disable())
-        .headers(headers -> headers.frameOptions(frame -> frame.disable()))
         .authorizeHttpRequests(auth -> auth
-            // read only endpoints, used by the merchant dashboard
-            .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()
-            .requestMatchers("/h2-console/**").permitAll()
+            // Authenticated by default: no public routes on this API, and scopes are enforced.
+            .requestMatchers(HttpMethod.GET, "/api/v1/**").hasAuthority("SCOPE_transactions:read")
+            .requestMatchers(HttpMethod.POST, "/api/v1/**")
+            .hasAuthority("SCOPE_transactions:write")
             .anyRequest().authenticated())
         .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
     return http.build();
