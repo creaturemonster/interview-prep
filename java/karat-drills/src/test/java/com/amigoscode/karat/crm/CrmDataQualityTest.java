@@ -12,7 +12,6 @@ import static org.assertj.core.api.Assertions.assertThat;
  * This is not a complete test suite, but tests some basic functionality of the code and shows how
  * to use it. One test fails on purpose: that is part 1.
  */
-@Disabled("crm drill: remove this line to begin part 1")
 class CrmDataQualityTest {
 
     @Test
@@ -42,7 +41,6 @@ class CrmDataQualityTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void validateRecord() {
         DataQualityEngine engine = new DataQualityEngine();
         engine.addRecord(new CustomerRecord(1, "Alice Smith", "alice@example.com", "5551234567", "New York", 10));
@@ -60,7 +58,6 @@ class CrmDataQualityTest {
     }
 
     @Test
-    @Disabled("part 2: remove this line when part 1 is green")
     void citySummary() {
         DataQualityEngine engine = new DataQualityEngine();
         engine.addRecord(new CustomerRecord(1, "Alice", "a@test.com", "1234567890", "New York", 10));

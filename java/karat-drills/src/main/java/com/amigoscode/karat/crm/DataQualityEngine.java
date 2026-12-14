@@ -40,7 +40,7 @@ public class DataQualityEngine {
     public List<Integer> findByEmail(String email) {
         List<Integer> result = new ArrayList<>();
         for (CustomerRecord record : records) {
-            if (record.email.equals(email)) {
+            if (record.email != null && record.email.equalsIgnoreCase(email)) {
                 result.add(record.recordId);
             }
         }
@@ -59,7 +59,14 @@ public class DataQualityEngine {
      * if all fields are valid; null if the record does not exist.
      */
     public List<String> validateRecord(int recordId) {
-        throw new UnsupportedOperationException("part 2");
+        CustomerRecord r = getRecord(recordId);
+        if (r == null) return null;
+        List<String> failing = new ArrayList<>();
+        if (r.email == null || r.email.chars().filter(c -> c == '@').count() != 1) failing.add("email");
+        if (r.name == null || r.name.trim().isEmpty()) failing.add("name");
+        if (r.phone == null || r.phone.isEmpty() || !r.phone.chars().allMatch(c -> c >= '0' && c <= '9')) failing.add("phone");
+        Collections.sort(failing);
+        return failing;
     }
 
     /**
@@ -69,6 +76,11 @@ public class DataQualityEngine {
      * whitespace-only normalizes to the empty string and is counted under that "" key.
      */
     public Map<String, Integer> getCitySummary() {
-        throw new UnsupportedOperationException("part 2");
+        Map<String, Integer> result = new java.util.HashMap<>();
+        for (CustomerRecord r : records) {
+            String key = r.city == null ? "" : r.city.trim().toLowerCase();
+            result.merge(key, 1, Integer::sum);
+        }
+        return result;
     }
 }
